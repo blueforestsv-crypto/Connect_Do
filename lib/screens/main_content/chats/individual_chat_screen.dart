@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:record/record.dart';
 
+import 'package:connect_do/utils/story_message_text.dart';
 import 'package:connect_do/widgets/chat/swipe_to_reply.dart';
 import 'package:connect_do/widgets/common/app_sheet.dart';
 import 'package:connect_do/screens/main_content/chats/chat_media_screen.dart';
@@ -2687,7 +2688,7 @@ class _Bubble extends StatelessWidget {
                                   onDark: isMe,
                                 )
                                 : Text(
-                                  message.text,
+                                  storyMessageText(message.text, isMe: isMe),
                                   style: TextStyle(
                                     fontFamily: Brand.displayFont,
                                     fontSize: 15,

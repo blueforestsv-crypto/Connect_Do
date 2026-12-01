@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import 'package:connect_do/models/publication_model.dart';
 import 'package:connect_do/widgets/feed/feed_card_shell.dart';
@@ -71,6 +72,8 @@ class _PublicationCardState extends State<PublicationCard>
     super.dispose();
   }
 
+  final _actionsKey = GlobalKey<PublicationActionsState>();
+
   /// Versión editada por el autor (se muestra sin recargar el feed).
   PublicationModel? _edited;
 
@@ -108,30 +111,135 @@ class _PublicationCardState extends State<PublicationCard>
                   onEdited: _onEdited,
                 )
                 : FeedCardShell(
+                  padding: EdgeInsets.zero,
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      PublicationHeader(
-                        post: post,
-                        onDelete: widget.onDelete,
-                        onHide: widget.onHide,
-                        onEdited: _onEdited,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 6, 0),
+                        child: PublicationHeader(
+                          post: post,
+                          onDelete: widget.onDelete,
+                          onHide: widget.onHide,
+                          onEdited: _onEdited,
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      PublicationContent(post: post),
-                      if (post.hasAnyMedia) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                        child: PublicationContent(post: post),
+                      ),
+                      if (PublicationMedia.hasGallery(post)) ...[
                         const SizedBox(height: 12),
-                        PublicationMedia(post: post),
-                      ],
-                      const SizedBox(height: 12),
-                      PublicationActions(
-                        post: post,
-                        onSavedChanged: widget.onSavedChanged,
-                        onChanged: widget.onChanged,
+                        // De borde a borde; doble toque = me gusta.
+                        _DoubleTapLike(
+                          onDoubleTap:
+                              () =>
+                                  _actionsKey.currentState?.likeFromDoubleTap(),
+                          child: PublicationMedia(post: post, radius: 0),
+                        ),
+                      ] else if (post.hasAnyMedia)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          child: PublicationMedia(post: post),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(9, 6, 9, 6),
+                        child: PublicationActions(
+                          key: _actionsKey,
+                          post: post,
+                          onSavedChanged: widget.onSavedChanged,
+                          onChanged: widget.onChanged,
+                        ),
                       ),
                     ],
                   ),
                 ),
+      ),
+    );
+  }
+}
+
+/// Doble toque sobre la foto: corazón que aparece y se desvanece.
+class _DoubleTapLike extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onDoubleTap;
+
+  const _DoubleTapLike({required this.child, required this.onDoubleTap});
+
+  @override
+  State<_DoubleTapLike> createState() => _DoubleTapLikeState();
+}
+
+class _DoubleTapLikeState extends State<_DoubleTapLike>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _heart = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 750),
+  );
+
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 0.3,
+        end: 1.15,
+      ).chain(CurveTween(curve: Curves.easeOutBack)),
+      weight: 35,
+    ),
+    TweenSequenceItem(tween: Tween(begin: 1.15, end: 1), weight: 15),
+    TweenSequenceItem(tween: ConstantTween(1), weight: 30),
+    TweenSequenceItem(tween: Tween(begin: 1, end: 1.25), weight: 20),
+  ]).animate(_heart);
+
+  late final Animation<double> _opacity = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 20),
+    TweenSequenceItem(tween: ConstantTween(1), weight: 60),
+    TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 20),
+  ]).animate(_heart);
+
+  @override
+  void dispose() {
+    _heart.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onDoubleTap: () {
+        widget.onDoubleTap();
+        _heart.forward(from: 0);
+      },
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          widget.child,
+          IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _heart,
+              builder:
+                  (_, __) =>
+                      _heart.isAnimating
+                          ? Opacity(
+                            opacity: _opacity.value,
+                            child: Transform.scale(
+                              scale: _scale.value,
+                              child: const Icon(
+                                PhosphorIconsFill.heart,
+                                size: 96,
+                                color: Colors.white,
+                                shadows: [
+                                  Shadow(
+                                    color: Color(0x66000000),
+                                    blurRadius: 24,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                          : const SizedBox.shrink(),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import 'package:connect_do/utils/story_message_text.dart';
 import 'package:connect_do/widgets/common/app_sheet.dart';
 import 'package:connect_do/widgets/stories/stories_row.dart';
 import 'package:connect_do/screens/main_content/contacts/contacts_screen.dart';
@@ -866,11 +867,17 @@ class ChatListModel {
     final contact = json['contact'] as Map<String, dynamic>? ?? {};
     final lastMessage = json['last_message'] as Map<String, dynamic>?;
     final contactId = contact['id']?.toString() ?? '';
+    final lastIsMine =
+        currentUserId.isNotEmpty &&
+        lastMessage?['sender_id']?.toString() == currentUserId;
     final content =
         lastMessage?['is_deleted'] == true
             ? 'Mensaje eliminado'
             : messagePreviewText(
-              lastMessage?['content']?.toString() ?? '',
+              storyMessageText(
+                lastMessage?['content']?.toString() ?? '',
+                isMe: lastIsMine,
+              ),
               lastMessage?['attachment'],
             );
 

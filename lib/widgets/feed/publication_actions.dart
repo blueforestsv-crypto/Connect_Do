@@ -30,10 +30,10 @@ class PublicationActions extends StatefulWidget {
   });
 
   @override
-  State<PublicationActions> createState() => _PublicationActionsState();
+  State<PublicationActions> createState() => PublicationActionsState();
 }
 
-class _PublicationActionsState extends State<PublicationActions>
+class PublicationActionsState extends State<PublicationActions>
     with SingleTickerProviderStateMixin {
   static final PublicationApiService _api = PublicationApiService();
 
@@ -81,6 +81,16 @@ class _PublicationActionsState extends State<PublicationActions>
         savedByMe: _saved,
       ),
     );
+  }
+
+  /// Doble toque en la foto: solo da me gusta (nunca lo quita).
+  void likeFromDoubleTap() {
+    if (_liked) {
+      HapticFeedback.lightImpact();
+      _likeController.forward(from: 0);
+      return;
+    }
+    _toggleLike();
   }
 
   // ===============================
@@ -276,8 +286,6 @@ class _PublicationActionsState extends State<PublicationActions>
 
     return Column(
       children: [
-        Divider(height: 1, color: palette.cardBorder),
-        const SizedBox(height: 6),
         Row(
           children: [
             ScaleTransition(
@@ -290,6 +298,7 @@ class _PublicationActionsState extends State<PublicationActions>
                 semanticLabel: _liked ? 'Quitar me gusta' : 'Me gusta',
                 count: _likes,
                 color: _liked ? const Color(0xFFEF4444) : palette.body,
+                active: _liked,
                 onTap: _toggleLike,
               ),
             ),
@@ -314,6 +323,7 @@ class _PublicationActionsState extends State<PublicationActions>
                       : PhosphorIconsRegular.bookmarkSimple,
               semanticLabel: _saved ? 'Quitar de guardados' : 'Guardar',
               color: _saved ? Brand.blue : palette.body,
+              active: _saved,
               onTap: _toggleSave,
             ),
           ],
@@ -331,12 +341,16 @@ class _ActionButton extends StatelessWidget {
   final VoidCallback onTap;
   final int? count;
 
+  /// Me gusta dado o guardado: la píldora se tiñe con su color.
+  final bool active;
+
   const _ActionButton({
     required this.icon,
     required this.semanticLabel,
     required this.color,
     required this.onTap,
     this.count,
+    this.active = false,
   });
 
   String get _countText {
@@ -351,43 +365,61 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final showCount = (count ?? 0) > 0;
+    final palette = AuthPalette.of(context);
 
     return Semantics(
       button: true,
       label: showCount ? '$semanticLabel, $count' : semanticLabel,
       excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: ConstrainedBox(
-          // Área táctil mínima recomendada.
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 22, color: color),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 180),
-                  child:
-                      showCount
-                          ? Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: Text(
-                              _countText,
-                              style: TextStyle(
-                                fontFamily: Brand.displayFont,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: color,
-                              ),
-                            ),
-                          )
-                          : const SizedBox.shrink(),
+      child: Padding(
+        // Área táctil de 44 px; la píldora visible es de 36.
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+        child: Material(
+          color:
+              active
+                  ? color.withValues(alpha: palette.isDark ? 0.18 : 0.10)
+                  : palette.fieldFill,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color:
+                  active
+                      ? color.withValues(alpha: 0.25)
+                      : palette.fieldBorder.withValues(alpha: 0.7),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: showCount ? 12 : 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 19, color: color),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 180),
+                      child:
+                          showCount
+                              ? Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Text(
+                                  _countText,
+                                  style: TextStyle(
+                                    fontFamily: Brand.displayFont,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: color,
+                                  ),
+                                ),
+                              )
+                              : const SizedBox.shrink(),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

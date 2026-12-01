@@ -7,7 +7,14 @@ import 'package:connect_do/widgets/media/media_gallery.dart';
 class PublicationMedia extends StatelessWidget {
   final PublicationModel post;
 
-  const PublicationMedia({super.key, required this.post});
+  /// Esquinas de la galería (0 cuando ocupa todo el ancho de la tarjeta).
+  final double radius;
+
+  const PublicationMedia({super.key, required this.post, this.radius = 16});
+
+  /// Fotos o videos de la galería (los que van de borde a borde).
+  static bool hasGallery(PublicationModel post) =>
+      post.mediaItems.any((m) => m.isImage || m.isVideo);
 
   String? get _legacyMediaPath {
     final imagePath = post.imagePath;
@@ -55,7 +62,7 @@ class PublicationMedia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = post.mediaItems.where((m) => m.isImage || m.isVideo).toList();
-    if (items.isNotEmpty) return MediaGallery(items: items);
+    if (items.isNotEmpty) return MediaGallery(items: items, radius: radius);
 
     final String? legacyPath = _legacyMediaPath;
 

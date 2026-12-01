@@ -55,7 +55,26 @@ class PublicationHeader extends StatelessWidget {
       children: [
         GestureDetector(
           onTap: () => _openAuthor(context),
-          child: UserAvatar(name: post.userName, photo: post.userPhoto),
+          // Aro con el degradado de Connect Do.
+          child: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: const BoxDecoration(
+              gradient: Brand.gradient,
+              shape: BoxShape.circle,
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: palette.card,
+                shape: BoxShape.circle,
+              ),
+              child: UserAvatar(
+                name: post.userName,
+                photo: post.userPhoto,
+                radius: 19,
+              ),
+            ),
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
