@@ -6,6 +6,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:connect_do/models/contact_request_model.dart';
 import 'package:connect_do/screens/people/user_profile_screen.dart';
 import 'package:connect_do/services/contact_service.dart';
+import 'package:connect_do/services/user_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
@@ -45,11 +46,19 @@ class _ContactsScreenState extends State<ContactsScreen> {
   /// Solicitudes con una acción en curso (para no tocar dos veces).
   final Set<String> _busyIds = {};
 
+  /// Una empresa no conecta con nadie (solo sigue y la siguen).
+  bool _iAmCompany = false;
+
   @override
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchChanged);
     _loadContactsData();
+    UserService.getUser().then((user) {
+      if (mounted && user['account_type'] == 'company') {
+        setState(() => _iAmCompany = true);
+      }
+    });
   }
 
   @override
@@ -461,9 +470,28 @@ class _ContactsScreenState extends State<ContactsScreen> {
     final photo = user['profile_image_base64']?.toString() ?? '';
     final status = user['contact_status']?.toString();
     final userId = user['id']?.toString() ?? '';
+    final isCompany = user['account_type'] == 'company';
+
+    void openProfile() => Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => UserProfileScreen(userId: userId)),
+    );
 
     final Widget trailing;
-    if (status == null || status.isEmpty || status == 'null') {
+    if (isCompany || _iAmCompany) {
+      // Empresas: páginas que se siguen, no se agregan como contacto.
+      trailing = _SmallButton(
+        label: isCompany ? 'Ver página' : 'Ver perfil',
+        icon:
+            isCompany
+                ? PhosphorIconsRegular.buildings
+                : PhosphorIconsRegular.userCircle,
+        onTap: openProfile,
+      );
+    } else if (status == null ||
+        status.isEmpty ||
+        status == 'null' ||
+        status == 'cancelled') {
       trailing = _SmallButton(
         label: 'Agregar',
         icon: PhosphorIconsRegular.userPlus,
@@ -483,17 +511,14 @@ class _ContactsScreenState extends State<ContactsScreen> {
     return _UserTile(
       name: name,
       photo: photo,
-      subtitle: career.isNotEmpty ? career : email,
+      subtitle:
+          isCompany
+              ? 'Empresa'
+              : career.isNotEmpty
+              ? career
+              : email,
       trailing: trailing,
-      onTap:
-          userId.isEmpty
-              ? null
-              : () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => UserProfileScreen(userId: userId),
-                ),
-              ),
+      onTap: userId.isEmpty ? null : openProfile,
     );
   }
 

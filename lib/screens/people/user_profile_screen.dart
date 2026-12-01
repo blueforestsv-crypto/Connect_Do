@@ -13,6 +13,7 @@ import 'package:connect_do/screens/main_content/chats/individual_chat_screen.dar
 import 'package:connect_do/screens/people/user_posts_screen.dart';
 import 'package:connect_do/services/contact_service.dart';
 import 'package:connect_do/services/profile_service.dart';
+import 'package:connect_do/services/user_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
@@ -34,11 +35,25 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   String? _error;
   bool _busy = false;
 
+  /// Quien mira es una empresa (tampoco conecta con nadie).
+  bool _iAmCompany = false;
+
   @override
   void initState() {
     super.initState();
     _load();
+    UserService.getUser().then((user) {
+      if (mounted && user['account_type'] == 'company') {
+        setState(() => _iAmCompany = true);
+      }
+    });
   }
+
+  /// Con empresas no hay conexiones: son páginas que se siguen.
+  bool get _followOnly => _iAmCompany || _profile?['account_type'] == 'company';
+
+  bool get _canMessage =>
+      _status == 'accepted' || _profile?['accepts_messages'] == true;
 
   Future<void> _load() async {
     try {
@@ -423,6 +438,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     color: palette.muted,
                   ),
                 )
+              else if (_followOnly)
+                _buildFollowActions()
               else
                 Row(
                   children: [
@@ -626,6 +643,42 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ],
             ),
           ),
+      ],
+    );
+  }
+
+  /// Página de empresa (o quien mira es empresa): Seguir como acción
+  /// principal y, si acepta mensajes, un botón para escribir.
+  Widget _buildFollowActions() {
+    final following = _profile!['is_following'] == true;
+    return Row(
+      children: [
+        Expanded(
+          child:
+              following
+                  ? OutlineActionButton(
+                    text: 'Siguiendo',
+                    icon: PhosphorIconsRegular.check,
+                    onPressed: _busy ? null : _toggleFollow,
+                  )
+                  : GradientButton(
+                    text: 'Seguir',
+                    trailingIcon: PhosphorIconsRegular.plus,
+                    onPressed: _busy ? null : _toggleFollow,
+                  ),
+        ),
+        if (_canMessage) ...[
+          const SizedBox(width: 8),
+          SizedBox(
+            height: 52,
+            width: 56,
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: _message,
+              child: const Icon(PhosphorIconsRegular.chatCircle, size: 22),
+            ),
+          ),
+        ],
       ],
     );
   }
