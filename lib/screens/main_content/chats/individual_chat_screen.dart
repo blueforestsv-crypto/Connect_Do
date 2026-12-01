@@ -5,12 +5,14 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:record/record.dart';
 
+import 'package:connect_do/widgets/chat/swipe_to_reply.dart';
 import 'package:connect_do/widgets/common/app_sheet.dart';
 import 'package:connect_do/screens/main_content/chats/chat_media_screen.dart';
 import 'package:connect_do/services/live_location_service.dart';
@@ -75,6 +77,13 @@ class _IndividualChatScreenState extends State<IndividualChatScreen>
 
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  final FocusNode _inputFocus = FocusNode();
+
+  /// Teclado de emojis abierto (en lugar del teclado normal).
+  bool _showEmojis = false;
+
+  /// Mensaje mío que se está editando.
+  ChatMessageModel? _editing;
 
   /// Del más nuevo (índice 0) al más viejo: la lista va invertida.
   List<ChatMessageModel> _messages = [];
@@ -173,6 +182,7 @@ class _IndividualChatScreenState extends State<IndividualChatScreen>
     _recordTimer?.cancel();
     _recorder.dispose();
     _input.dispose();
+    _inputFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -263,6 +273,15 @@ class _IndividualChatScreenState extends State<IndividualChatScreen>
         final a = e['attachment'];
         if (m == null || a is! Map) return;
         setState(() => m.applyLocation(Map<String, dynamic>.from(a)));
+      case 'edited':
+        if (!_isMine(e)) return;
+        final m = _find(e['message_id']?.toString());
+        if (m == null) return;
+        setState(() {
+          m
+            ..text = e['content']?.toString() ?? m.text
+            ..isEdited = true;
+        });
       case 'deleted':
         if (!_isMine(e)) return;
         final m = _find(e['message_id']?.toString());
@@ -465,8 +484,104 @@ class _IndividualChatScreenState extends State<IndividualChatScreen>
     }
   }
 
+  // ===============================
+  // RESPONDER, EDITAR Y EMOJIS
+  // ===============================
+  void _startReply(ChatMessageModel message) {
+    setState(() {
+      _replyTo = message;
+      if (_editing != null) {
+        _editing = null;
+        _input.clear();
+      }
+    });
+    if (!_showEmojis) _inputFocus.requestFocus();
+  }
+
+  /// Igual que WhatsApp: mis mensajes de texto (o el pie de una foto,
+  /// video o documento) durante los primeros 15 minutos.
+  bool _canEdit(ChatMessageModel m) =>
+      m.isMe &&
+      !m.isDeleted &&
+      !m.isSystem &&
+      !m.id.startsWith('local') &&
+      !const {'sticker', 'location', 'audio'}.contains(m.attachmentType) &&
+      !sharedPostPattern.hasMatch(m.text) &&
+      DateTime.now().difference(m.createdAt) < const Duration(minutes: 15);
+
+  void _startEdit(ChatMessageModel message) {
+    setState(() {
+      _editing = message;
+      _replyTo = null;
+    });
+    _input.text = message.text;
+    _input.selection = TextSelection.collapsed(offset: _input.text.length);
+    if (!_showEmojis) _inputFocus.requestFocus();
+  }
+
+  void _cancelEdit() {
+    setState(() => _editing = null);
+    _input.clear();
+  }
+
+  Future<void> _saveEdit() async {
+    final message = _editing!;
+    final text = _input.text.trim();
+    if (text == message.text.trim()) {
+      _cancelEdit();
+      return;
+    }
+    if (text.isEmpty && message.attachmentType == null) {
+      showAuthMessage(context, 'El mensaje no puede quedar vacío.');
+      return;
+    }
+    final before = message.text;
+    final wasEdited = message.isEdited;
+    setState(() {
+      message
+        ..text = text
+        ..isEdited = true;
+      _editing = null;
+    });
+    _input.clear();
+    _sendTyping(false);
+    try {
+      if (widget.isGroup) {
+        await GroupService.editMessage(message.id, text);
+      } else {
+        await ChatService.editMessage(message.id, text);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        message
+          ..text = before
+          ..isEdited = wasEdited;
+      });
+      showAuthMessage(
+        context,
+        error.toString().replaceFirst('Exception: ', ''),
+      );
+    }
+  }
+
+  /// Cambia entre el teclado normal y el de emojis.
+  void _toggleEmojis() {
+    if (_showEmojis) {
+      setState(() => _showEmojis = false);
+      _inputFocus.requestFocus();
+    } else {
+      _inputFocus.unfocus();
+      setState(() => _showEmojis = true);
+    }
+  }
+
   /// Texto escrito en el campo.
   void _sendText() {
+    if (_editing != null) {
+      _saveEdit();
+      return;
+    }
     final text = _input.text.trim();
     if (text.isEmpty) return;
     _input.clear();
@@ -1168,7 +1283,13 @@ class _IndividualChatScreenState extends State<IndividualChatScreen>
                   tile(
                     PhosphorIconsRegular.arrowBendUpLeft,
                     'Responder',
-                    () => setState(() => _replyTo = message),
+                    () => _startReply(message),
+                  ),
+                if (_canEdit(message))
+                  tile(
+                    PhosphorIconsRegular.pencilSimple,
+                    'Editar',
+                    () => _startEdit(message),
                   ),
                 if (!message.isDeleted &&
                     message.text.isNotEmpty &&
@@ -1368,225 +1489,237 @@ class _IndividualChatScreenState extends State<IndividualChatScreen>
     final palette = AuthPalette.of(context);
     final all = [..._pending, ..._messages];
 
-    return Scaffold(
-      backgroundColor: palette.background,
-      appBar: AppBar(
-        backgroundColor: palette.card,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        titleSpacing: 12,
-        shape: Border(bottom: BorderSide(color: palette.cardBorder)),
-        title: Row(
-          children: [
-            AuthBackButton(onTap: () => Navigator.maybePop(context)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _openGroupInfo,
-                child: Row(
-                  children: [
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        UserAvatar(
-                          name: _title,
-                          photo: _group?.photoUrl ?? widget.chatAvatar,
-                          radius: 19,
-                        ),
-                        if (_online && !widget.isGroup)
-                          Positioned(
-                            right: -1,
-                            bottom: -1,
-                            child: OnlineDot(border: palette.card),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
+    return PopScope(
+      canPop: !_showEmojis,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _showEmojis = false);
+      },
+      child: Scaffold(
+        backgroundColor: palette.background,
+        appBar: AppBar(
+          backgroundColor: palette.card,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          automaticallyImplyLeading: false,
+          titleSpacing: 12,
+          shape: Border(bottom: BorderSide(color: palette.cardBorder)),
+          title: Row(
+            children: [
+              AuthBackButton(onTap: () => Navigator.maybePop(context)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _openGroupInfo,
+                  child: Row(
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
                         children: [
-                          Text(
-                            _title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: Brand.displayFont,
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w700,
-                              color: palette.title,
-                            ),
+                          UserAvatar(
+                            name: _title,
+                            photo: _group?.photoUrl ?? widget.chatAvatar,
+                            radius: 19,
                           ),
-                          if (_subtitle != null)
+                          if (_online && !widget.isGroup)
+                            Positioned(
+                              right: -1,
+                              bottom: -1,
+                              child: OnlineDot(border: palette.card),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                             Text(
-                              _subtitle!,
+                              _title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontFamily: Brand.displayFont,
-                                fontSize: 12.5,
-                                fontWeight:
-                                    _typing.isNotEmpty || _online
-                                        ? FontWeight.w600
-                                        : FontWeight.w400,
-                                color:
-                                    _typing.isNotEmpty || _online
-                                        ? Brand.blue
-                                        : palette.muted,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w700,
+                                color: palette.title,
                               ),
                             ),
-                        ],
+                            if (_subtitle != null)
+                              Text(
+                                _subtitle!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: Brand.displayFont,
+                                  fontSize: 12.5,
+                                  fontWeight:
+                                      _typing.isNotEmpty || _online
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                  color:
+                                      _typing.isNotEmpty || _online
+                                          ? Brand.blue
+                                          : palette.muted,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
+            ],
+          ),
+          actions: [
+            PopupMenuButton<String>(
+              tooltip: 'Más opciones',
+              icon: Icon(
+                PhosphorIconsRegular.dotsThreeVertical,
+                color: palette.title,
+              ),
+              onSelected: (value) async {
+                if (value == 'media') {
+                  _openShared();
+                } else if (value == 'info') {
+                  _openGroupInfo();
+                } else if (value == 'report') {
+                  showReportSheet(
+                    context,
+                    targetType: 'user',
+                    targetId: widget.chatId,
+                  );
+                } else if (value == 'block') {
+                  final blocked = await confirmBlock(
+                    context,
+                    userId: widget.chatId,
+                    name: widget.chatName,
+                  );
+                  if (blocked && context.mounted) Navigator.pop(context);
+                }
+              },
+              itemBuilder:
+                  (_) =>
+                      widget.isGroup
+                          ? const [
+                            PopupMenuItem(
+                              value: 'media',
+                              child: Text('Archivos, enlaces y documentos'),
+                            ),
+                            PopupMenuItem(
+                              value: 'info',
+                              child: Text('Información del grupo'),
+                            ),
+                          ]
+                          : const [
+                            PopupMenuItem(
+                              value: 'media',
+                              child: Text('Archivos, enlaces y documentos'),
+                            ),
+                            PopupMenuItem(
+                              value: 'report',
+                              child: Text('Reportar'),
+                            ),
+                            PopupMenuItem(
+                              value: 'block',
+                              child: Text(
+                                'Bloquear',
+                                style: TextStyle(color: Brand.danger),
+                              ),
+                            ),
+                          ],
             ),
           ],
         ),
-        actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Más opciones',
-            icon: Icon(
-              PhosphorIconsRegular.dotsThreeVertical,
-              color: palette.title,
-            ),
-            onSelected: (value) async {
-              if (value == 'media') {
-                _openShared();
-              } else if (value == 'info') {
-                _openGroupInfo();
-              } else if (value == 'report') {
-                showReportSheet(
-                  context,
-                  targetType: 'user',
-                  targetId: widget.chatId,
-                );
-              } else if (value == 'block') {
-                final blocked = await confirmBlock(
-                  context,
-                  userId: widget.chatId,
-                  name: widget.chatName,
-                );
-                if (blocked && context.mounted) Navigator.pop(context);
-              }
-            },
-            itemBuilder:
-                (_) =>
-                    widget.isGroup
-                        ? const [
-                          PopupMenuItem(
-                            value: 'media',
-                            child: Text('Archivos, enlaces y documentos'),
-                          ),
-                          PopupMenuItem(
-                            value: 'info',
-                            child: Text('Información del grupo'),
-                          ),
-                        ]
-                        : const [
-                          PopupMenuItem(
-                            value: 'media',
-                            child: Text('Archivos, enlaces y documentos'),
-                          ),
-                          PopupMenuItem(
-                            value: 'report',
-                            child: Text('Reportar'),
-                          ),
-                          PopupMenuItem(
-                            value: 'block',
-                            child: Text(
-                              'Bloquear',
-                              style: TextStyle(color: Brand.danger),
-                            ),
-                          ),
-                        ],
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child:
-                _isLoading
-                    ? const Center(
-                      child: CircularProgressIndicator(
-                        color: Brand.blue,
-                        strokeWidth: 2.5,
-                      ),
-                    )
-                    : all.isEmpty
-                    ? _buildEmpty(palette)
-                    : ListView.builder(
-                      controller: _scroll,
-                      reverse: true,
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                      itemCount: all.length,
-                      itemBuilder: (context, index) {
-                        final message = all[index];
-                        final older =
-                            index + 1 < all.length ? all[index + 1] : null;
-                        final newer = index > 0 ? all[index - 1] : null;
+        body: Column(
+          children: [
+            Expanded(
+              child:
+                  _isLoading
+                      ? const Center(
+                        child: CircularProgressIndicator(
+                          color: Brand.blue,
+                          strokeWidth: 2.5,
+                        ),
+                      )
+                      : all.isEmpty
+                      ? _buildEmpty(palette)
+                      : ListView.builder(
+                        controller: _scroll,
+                        reverse: true,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                        itemCount: all.length,
+                        itemBuilder: (context, index) {
+                          final message = all[index];
+                          final older =
+                              index + 1 < all.length ? all[index + 1] : null;
+                          final newer = index > 0 ? all[index - 1] : null;
 
-                        final showDay =
-                            older == null ||
-                            !_sameDay(older.createdAt, message.createdAt);
-                        // Burbujas seguidas del mismo autor van más juntas.
-                        final groupedWithNewer =
-                            newer != null &&
-                            !newer.isSystem &&
-                            newer.senderKey == message.senderKey &&
-                            _sameDay(newer.createdAt, message.createdAt);
-                        // En grupos, el nombre va en la primera de cada tanda.
-                        final showSender =
-                            widget.isGroup &&
-                            !message.isMe &&
-                            (showDay ||
-                                older.isSystem ||
-                                older.senderKey != message.senderKey);
+                          final showDay =
+                              older == null ||
+                              !_sameDay(older.createdAt, message.createdAt);
+                          // Burbujas seguidas del mismo autor van más juntas.
+                          final groupedWithNewer =
+                              newer != null &&
+                              !newer.isSystem &&
+                              newer.senderKey == message.senderKey &&
+                              _sameDay(newer.createdAt, message.createdAt);
+                          // En grupos, el nombre va en la primera de cada tanda.
+                          final showSender =
+                              widget.isGroup &&
+                              !message.isMe &&
+                              (showDay ||
+                                  older.isSystem ||
+                                  older.senderKey != message.senderKey);
 
-                        if (message.isSystem) {
+                          if (message.isSystem) {
+                            return Column(
+                              children: [
+                                if (showDay) _DayChip(date: message.createdAt),
+                                _SystemNote(text: message.text),
+                              ],
+                            );
+                          }
+
                           return Column(
                             children: [
                               if (showDay) _DayChip(date: message.createdAt),
-                              _SystemNote(text: message.text),
+                              SwipeToReply(
+                                enabled:
+                                    !message.id.startsWith('local') &&
+                                    !message.isDeleted,
+                                onReply: () => _startReply(message),
+                                child: _Bubble(
+                                  message: message,
+                                  tight: groupedWithNewer,
+                                  myId: _myId,
+                                  senderName:
+                                      showSender ? _senderName(message) : null,
+                                  otherName: widget.chatName.split(' ').first,
+                                  onMediaTap: () => _openMedia(message),
+                                  onStickerLongPress:
+                                      () => _messageActions(message),
+                                  onStickerTap: () => _stickerOptions(message),
+                                  isGroup: widget.isGroup,
+                                  onReport: () => _messageActions(message),
+                                  onFailedTap:
+                                      message.status == MessageStatus.failed
+                                          ? () => _showFailedOptions(message)
+                                          : null,
+                                ),
+                              ),
                             ],
                           );
-                        }
-
-                        return Column(
-                          children: [
-                            if (showDay) _DayChip(date: message.createdAt),
-                            _Bubble(
-                              message: message,
-                              tight: groupedWithNewer,
-                              myId: _myId,
-                              senderName:
-                                  showSender ? _senderName(message) : null,
-                              otherName: widget.chatName.split(' ').first,
-                              onMediaTap: () => _openMedia(message),
-                              onStickerLongPress:
-                                  () => _messageActions(message),
-                              onStickerTap: () => _stickerOptions(message),
-                              isGroup: widget.isGroup,
-                              onReport: () => _messageActions(message),
-                              onFailedTap:
-                                  message.status == MessageStatus.failed
-                                      ? () => _showFailedOptions(message)
-                                      : null,
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-          ),
-          _buildInput(palette),
-        ],
+                        },
+                      ),
+            ),
+            _buildInput(palette),
+          ],
+        ),
       ),
     );
   }
@@ -1639,33 +1772,114 @@ class _IndividualChatScreenState extends State<IndividualChatScreen>
 
   Widget _buildInput(AuthPalette palette) {
     final reply = _replyTo;
-    if (reply == null) return _buildComposer(palette);
+    final editing = _editing;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          color: palette.card,
-          padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: _QuoteBox(
-                  quote: ReplyQuote.fromMessage(
-                    reply,
-                    name: reply.isMe ? 'Tú' : _senderName(reply),
+        if (editing != null)
+          Container(
+            color: palette.card,
+            padding: const EdgeInsets.fromLTRB(14, 8, 4, 0),
+            child: Row(
+              children: [
+                const Icon(
+                  PhosphorIconsRegular.pencilSimple,
+                  color: Brand.blue,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Editando mensaje',
+                        style: TextStyle(
+                          fontFamily: Brand.displayFont,
+                          fontWeight: FontWeight.w700,
+                          color: Brand.blue,
+                        ),
+                      ),
+                      Text(
+                        editing.text.isEmpty ? 'Sin texto' : editing.text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: Brand.displayFont,
+                          fontSize: 13,
+                          color: palette.muted,
+                        ),
+                      ),
+                    ],
                   ),
-                  onDark: false,
+                ),
+                IconButton(
+                  tooltip: 'Cancelar edición',
+                  onPressed: _cancelEdit,
+                  icon: Icon(PhosphorIconsRegular.x, color: palette.muted),
+                ),
+              ],
+            ),
+          ),
+        if (reply != null)
+          Container(
+            color: palette.card,
+            padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _QuoteBox(
+                    quote: ReplyQuote.fromMessage(
+                      reply,
+                      name: reply.isMe ? 'Tú' : _senderName(reply),
+                    ),
+                    onDark: false,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Cancelar respuesta',
+                  onPressed: () => setState(() => _replyTo = null),
+                  icon: Icon(PhosphorIconsRegular.x, color: palette.muted),
+                ),
+              ],
+            ),
+          ),
+        _buildComposer(palette),
+        if (_showEmojis)
+          Container(
+            color: palette.card,
+            padding: EdgeInsets.only(
+              bottom: ResponsiveHelper.bottomSafe(context),
+            ),
+            child: SizedBox(
+              height: 280,
+              child: EmojiPicker(
+                textEditingController: _input,
+                config: Config(
+                  height: 280,
+                  locale: const Locale('es'),
+                  checkPlatformCompatibility: true,
+                  emojiViewConfig: EmojiViewConfig(
+                    backgroundColor: palette.card,
+                    columns: 8,
+                    emojiSizeMax: 28,
+                  ),
+                  categoryViewConfig: CategoryViewConfig(
+                    backgroundColor: palette.card,
+                    indicatorColor: Brand.blue,
+                    iconColorSelected: Brand.blue,
+                  ),
+                  bottomActionBarConfig: const BottomActionBarConfig(
+                    enabled: false,
+                  ),
+                  searchViewConfig: SearchViewConfig(
+                    backgroundColor: palette.card,
+                    hintText: 'Buscar emoji',
+                  ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Cancelar respuesta',
-                onPressed: () => setState(() => _replyTo = null),
-                icon: Icon(PhosphorIconsRegular.x, color: palette.muted),
-              ),
-            ],
+            ),
           ),
-        ),
-        _buildComposer(palette),
       ],
     );
   }
@@ -1680,7 +1894,7 @@ class _IndividualChatScreenState extends State<IndividualChatScreen>
         8,
         8,
         12,
-        ResponsiveHelper.bottomSafe(context) + 8,
+        (_showEmojis ? 0 : ResponsiveHelper.bottomSafe(context)) + 8,
       ),
       decoration: BoxDecoration(
         color: palette.card,
@@ -1716,6 +1930,12 @@ class _IndividualChatScreenState extends State<IndividualChatScreen>
                           Expanded(
                             child: TextField(
                               controller: _input,
+                              focusNode: _inputFocus,
+                              onTap: () {
+                                if (_showEmojis) {
+                                  setState(() => _showEmojis = false);
+                                }
+                              },
                               minLines: 1,
                               maxLines: 5,
                               maxLength: 2000,
@@ -1740,6 +1960,18 @@ class _IndividualChatScreenState extends State<IndividualChatScreen>
                                   vertical: 13,
                                 ),
                               ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: _showEmojis ? 'Teclado' : 'Emojis',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _toggleEmojis,
+                            icon: Icon(
+                              _showEmojis
+                                  ? PhosphorIconsRegular.keyboard
+                                  : PhosphorIconsRegular.smiley,
+                              color: _showEmojis ? Brand.blue : palette.muted,
+                              size: 22,
                             ),
                           ),
                           IconButton(
@@ -2048,7 +2280,9 @@ class _Bubble extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      failed ? 'No enviado · toca para reintentar' : time,
+                      failed
+                          ? 'No enviado · toca para reintentar'
+                          : (message.isEdited ? 'editado · $time' : time),
                       style: TextStyle(
                         fontFamily: Brand.displayFont,
                         fontSize: 11,
@@ -2473,7 +2707,9 @@ class _Bubble extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          failed ? 'No enviado · toca para reintentar' : time,
+                          failed
+                              ? 'No enviado · toca para reintentar'
+                              : (message.isEdited ? 'editado · $time' : time),
                           style: TextStyle(
                             fontFamily: Brand.displayFont,
                             fontSize: 11,
@@ -2520,6 +2756,9 @@ class ChatMessageModel {
   ReplyQuote? replyTo;
   Map<String, String> reactions;
   bool isDeleted;
+
+  /// Editado por quien lo envió.
+  bool isEdited;
 
   /// Adjunto: image | video | audio | sticker.
   String? attachmentType;
@@ -2571,6 +2810,7 @@ class ChatMessageModel {
     this.replyTo,
     Map<String, String>? reactions,
     this.isDeleted = false,
+    this.isEdited = false,
   }) : reactions = reactions ?? {};
 
   bool get isSystem => kind == 'system';
@@ -2636,6 +2876,7 @@ class ChatMessageModel {
       senderName: sender?['name']?.toString(),
       kind: json['kind']?.toString() ?? 'user',
       isDeleted: json['is_deleted'] == true,
+      isEdited: json['is_edited'] == true,
       reactions: ChatService.reactionsFrom(json['reactions']),
       replyTo:
           json['reply_to'] is Map

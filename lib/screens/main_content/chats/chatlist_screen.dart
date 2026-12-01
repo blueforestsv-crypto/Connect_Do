@@ -71,6 +71,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
           'group_message' ||
           'deleted' ||
           'group_updated' ||
+          'edited' ||
           'read':
         _reloadSoon?.cancel();
         _reloadSoon = Timer(const Duration(milliseconds: 800), () {

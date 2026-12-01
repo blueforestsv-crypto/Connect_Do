@@ -203,6 +203,23 @@ class ChatService {
   }
 
   /// Eliminar para todos (solo mis mensajes).
+  /// Editar mi mensaje (el servidor permite 15 minutos).
+  static Future<void> editMessage(String messageId, String content) async {
+    final response = await http.patch(
+      Uri.parse('${ApiConfig.baseUrl}/chats/messages/$messageId'),
+      headers: await _headers(),
+      body: jsonEncode({'content': content}),
+    );
+    if (response.statusCode != 200) {
+      String detail = 'No se pudo editar.';
+      try {
+        final d = jsonDecode(response.body)['detail'];
+        if (d is String && d.isNotEmpty) detail = d;
+      } catch (_) {}
+      throw Exception(detail);
+    }
+  }
+
   static Future<void> deleteForEveryone(String messageId) async {
     final response = await http.delete(
       Uri.parse('${ApiConfig.baseUrl}/chats/messages/$messageId'),

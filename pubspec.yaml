@@ -34,6 +34,7 @@ dependencies:
   latlong2: ^0.10.1
   pdfx: ^2.11.1
   open_filex: ^5.0.0
+  emoji_picker_flutter: ^4.5.4
   
   
 
