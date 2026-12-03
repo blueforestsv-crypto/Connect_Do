@@ -10,6 +10,7 @@ import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/auth/auth_layout.dart';
 import 'package:connect_do/widgets/auth/password_strength.dart';
 import 'package:connect_do/widgets/form/google_sign_in_button.dart';
+import 'package:connect_do/widgets/form/social_sign_in_button.dart';
 
 /// Registro en una sola pantalla: solo lo necesario para crear la cuenta.
 /// El resto del perfil se completa después desde la app.
@@ -163,13 +164,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            GoogleSignInButton(
-              text: 'Regístrate con Google',
+            SocialSignInButton(
               signUp: true,
               enabled: !_isLoading,
               onLoadingChanged: (v) => setState(() => _isGoogleLoading = v),
             ),
-            const GoogleTermsNote(),
             const AuthDivider(text: 'o con tu correo'),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,

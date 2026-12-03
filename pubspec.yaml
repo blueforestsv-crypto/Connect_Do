@@ -35,6 +35,8 @@ dependencies:
   pdfx: ^2.11.1
   open_filex: ^5.0.0
   emoji_picker_flutter: ^4.5.4
+  huawei_account: ^6.14.0+300
+  google_api_availability: ^5.1.0
   
   
 

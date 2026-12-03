@@ -109,7 +109,10 @@ class TermsCheckbox extends StatelessWidget {
 
 /// Nota bajo el botón de Google: al continuar se aceptan los términos.
 class GoogleTermsNote extends StatelessWidget {
-  const GoogleTermsNote({super.key});
+  /// Con qué se continúa ("Google" o "HUAWEI ID").
+  final String provider;
+
+  const GoogleTermsNote({super.key, this.provider = 'Google'});
 
   @override
   Widget build(BuildContext context) {
@@ -126,10 +129,10 @@ class GoogleTermsNote extends StatelessWidget {
             color: palette.muted,
           ),
           children: [
-            const TextSpan(
+            TextSpan(
               text:
-                  'Al continuar con Google confirmas que tienes 16 años o más '
-                  'y aceptas los ',
+                  'Al continuar con $provider confirmas que tienes 16 años o '
+                  'más y aceptas los ',
             ),
             ..._links(palette),
             const TextSpan(text: '.'),

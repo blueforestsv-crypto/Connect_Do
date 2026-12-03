@@ -159,6 +159,23 @@ class _VerificationScreenState extends State<VerificationScreen> {
     }
   }
 
+  /// "Verificar después": entra a la app; el inicio le recordará verificar.
+  /// Sirve cuando el correo tarda o no llega (p. ej. lo filtra su proveedor).
+  Future<void> _verifyLater() async {
+    await AuthService.postponeVerification();
+    if (!mounted) return;
+
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+      return;
+    }
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      (route) => false,
+    );
+  }
+
   /// Correo equivocado: se cierra la sesión y se vuelve al inicio.
   Future<void> _useAnotherEmail() async {
     await AuthService.logout();
@@ -212,6 +229,18 @@ class _VerificationScreenState extends State<VerificationScreen> {
           ),
           const SizedBox(height: 8),
           _buildResendButton(palette),
+          TextButton(
+            onPressed: _isLoading ? null : _verifyLater,
+            child: Text(
+              'Verificar después',
+              style: TextStyle(
+                fontFamily: Brand.displayFont,
+                color: palette.muted,
+                fontWeight: FontWeight.w600,
+                fontSize: 13.5,
+              ),
+            ),
+          ),
         ],
       ),
     );

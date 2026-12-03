@@ -38,6 +38,10 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // App ID de AppGallery Connect para HUAWEI ID (no es secreto). Vacío =
+        // el botón de Huawei no se muestra (ver HuaweiAuthConfig en Dart).
+        manifestPlaceholders["huaweiAppId"] =
+            (project.findProperty("huaweiAppId") as String?) ?: ""
     }
 
     signingConfigs {
@@ -53,6 +57,10 @@ android {
 
     buildTypes {
         release {
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig =
                 if (hasReleaseKey) {
                     signingConfigs.getByName("release")

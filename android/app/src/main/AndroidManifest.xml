@@ -28,6 +28,12 @@
         android:allowBackup="false"
         android:fullBackupContent="false">
 
+        <!-- HUAWEI ID (teléfonos Huawei sin servicios de Google). El App ID
+             sale de huaweiAppId en android/gradle.properties. -->
+        <meta-data
+            android:name="com.huawei.hms.client.appid"
+            android:value="appid=${huaweiAppId}" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

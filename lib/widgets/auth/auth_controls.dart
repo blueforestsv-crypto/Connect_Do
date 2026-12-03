@@ -644,3 +644,55 @@ void showAuthMessage(
       ),
     );
 }
+
+/// Error al entrar con Google o Huawei: un cuadro que se cierra con
+/// "Entendido", para que dé tiempo de leerlo (el aviso de abajo se iba solo).
+Future<void> showSignInProblem(BuildContext context, String message) {
+  final palette = AuthPalette.of(context);
+
+  return showDialog<void>(
+    context: context,
+    builder:
+        (dialogContext) => AlertDialog(
+          backgroundColor: palette.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Brand.radiusLg),
+          ),
+          icon: const Icon(
+            PhosphorIconsRegular.warningCircle,
+            color: Brand.danger,
+            size: 32,
+          ),
+          title: Text(
+            'No se pudo entrar',
+            style: TextStyle(
+              fontFamily: Brand.displayFont,
+              fontWeight: FontWeight.w700,
+              color: palette.title,
+            ),
+          ),
+          content: Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: Brand.displayFont,
+              height: 1.4,
+              color: palette.body,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text(
+                'Entendido',
+                style: TextStyle(
+                  fontFamily: Brand.displayFont,
+                  fontWeight: FontWeight.w700,
+                  color: Brand.blue,
+                ),
+              ),
+            ),
+          ],
+        ),
+  );
+}

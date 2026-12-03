@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:huawei_account/huawei_account.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +12,7 @@ import 'package:connect_do/services/realtime_service.dart';
 import 'package:connect_do/services/push_service.dart';
 import 'package:connect_do/core/api/api_config.dart';
 import 'package:connect_do/core/api/google_auth_config.dart';
+import 'package:connect_do/core/api/huawei_auth_config.dart';
 import 'package:connect_do/utils/academic_options.dart';
 
 class AuthException implements Exception {
@@ -19,6 +22,25 @@ class AuthException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// El backend necesita un correo: la cuenta Huawei no comparte uno verificado.
+class HuaweiEmailRequired implements Exception {
+  final String idToken;
+
+  const HuaweiEmailRequired(this.idToken);
+}
+
+class HuaweiSignInResult {
+  final bool isNewUser;
+
+  /// Se creó con un correo escrito a mano: falta confirmarlo con el código.
+  final bool needsVerification;
+
+  const HuaweiSignInResult({
+    required this.isNewUser,
+    required this.needsVerification,
+  });
 }
 
 class AuthService {
@@ -173,9 +195,7 @@ class AuthService {
     await _ensureGoogleInitialized();
 
     if (!GoogleSignIn.instance.supportsAuthenticate()) {
-      throw const AuthException(
-        'Este dispositivo no permite iniciar sesión con Google.',
-      );
+      throw const AuthException(_googleUnavailable);
     }
 
     final GoogleSignInAccount account;
@@ -198,32 +218,30 @@ class AuthService {
                   !RegExp(r'\[\d+\]').hasMatch(detail)) {
             return null;
           }
-          throw AuthException(
-            'Google rechazó el inicio de sesión: $detail. '
-            'Revisa el cliente Android (paquete y SHA-1) y la pantalla de '
-            'consentimiento en Google Cloud.',
-          );
+          // El detalle técnico queda en el log (debugPrint de arriba).
+          throw const AuthException(_googleFailed);
         case GoogleSignInExceptionCode.clientConfigurationError:
         case GoogleSignInExceptionCode.providerConfigurationError:
           // Casi siempre: falta el cliente Android en Google Cloud o el
           // SHA-1 / nombre de paquete no coinciden.
-          throw const AuthException(
-            'Google no reconoce esta versión de la app. '
-            'Revisa el cliente Android (paquete y SHA-1) en Google Cloud.',
-          );
+          throw const AuthException(_googleFailed);
         case GoogleSignInExceptionCode.uiUnavailable:
-          throw const AuthException(
-            'Este teléfono no tiene una cuenta de Google disponible.',
-          );
+          throw const AuthException(_googleUnavailable);
         default:
-          throw AuthException(
-            'No se pudo conectar con Google (${e.code.name}).',
-          );
+          throw const AuthException(_googleFailed);
       }
     }
 
     return completeGoogleSignIn(account);
   }
+
+  static const String _googleUnavailable =
+      'Tu teléfono no tiene los servicios de Google, así que no puedes '
+      'entrar con Google. Usa tu correo y una contraseña.';
+
+  static const String _googleFailed =
+      'No pudimos entrar con Google. Inténtalo de nuevo o usa tu correo '
+      'y una contraseña.';
 
   /// Envía el id_token de Google al backend y guarda la sesión.
   /// Lo usan tanto el flujo móvil como el botón oficial de Google en web.
@@ -298,6 +316,94 @@ class AuthService {
   }
 
   // =====================================================
+  // HUAWEI ID (teléfonos Huawei sin servicios de Google)
+  // =====================================================
+  /// Abre la pantalla de HUAWEI ID y devuelve su id_token, o `null` si la
+  /// persona la cerró.
+  static Future<String?> huaweiIdToken() async {
+    if (!HuaweiAuthConfig.isConfigured) {
+      throw const AuthException(
+        'El inicio con HUAWEI ID aún no está disponible en esta versión.',
+      );
+    }
+
+    final helper =
+        AccountAuthParamsHelper(AccountAuthParams.defaultAuthRequestParam)
+          ..setIdToken()
+          ..setEmail()
+          ..setProfile();
+
+    try {
+      final account =
+          await AccountAuthManager.getService(helper.createParams()).signIn();
+      final token = account.idToken ?? '';
+      if (token.isEmpty) {
+        throw const AuthException('Huawei no devolvió tu identidad.');
+      }
+      return token;
+    } on PlatformException catch (e) {
+      debugPrint('HUAWEI ID falló: ${e.code} ${e.message} ${e.details}');
+      // 2012: la persona canceló.
+      if (e.details == 2012) return null;
+      throw const AuthException(
+        'No pudimos entrar con HUAWEI ID. Revisa que tengas una cuenta de '
+        'Huawei en el teléfono o usa tu correo y una contraseña.',
+      );
+    }
+  }
+
+  /// Envía el id_token al backend y guarda la sesión. [email] solo hace falta
+  /// si el backend respondió con [HuaweiEmailRequired] (cuenta Huawei sin
+  /// correo, por ejemplo creada con número de teléfono).
+  static Future<HuaweiSignInResult> completeHuaweiSignIn(
+    String idToken, {
+    String? email,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/auth/huawei'),
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Device-Name': deviceHeader(),
+      },
+      body: jsonEncode({
+        'id_token': idToken,
+        'accept_terms': true,
+        if (email != null) 'email': email.trim(),
+      }),
+    );
+
+    if (response.statusCode == 428) throw HuaweiEmailRequired(idToken);
+
+    if (response.statusCode != 200) {
+      throw AuthException(
+        _errorDetail(response, 'No se pudo iniciar sesión con HUAWEI ID.'),
+      );
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final accessToken = data['access_token']?.toString() ?? '';
+    if (accessToken.isEmpty) {
+      throw const AuthException('El backend no devolvió access_token.');
+    }
+
+    await _saveSession(
+      accessToken: accessToken,
+      refreshToken: data['refresh_token']?.toString() ?? '',
+    );
+    await _saveCurrentUser(accessToken);
+    await _syncCurrentProfileFromBackend();
+
+    final prefs = await SharedPreferences.getInstance();
+    final needsVerification = data['needs_email_verification'] == true;
+    await prefs.setBool(pendingVerificationKey, needsVerification);
+
+    return HuaweiSignInResult(
+      isNewUser: data['is_new_user'] == true,
+      needsVerification: needsVerification,
+    );
+  }
+
+  // =====================================================
   // VERIFICACIÓN DE CORREO CON CÓDIGO
   // =====================================================
   static const String pendingVerificationKey = 'verificacion_pendiente';
@@ -347,6 +453,30 @@ class AuthService {
     }
 
     await prefs.setBool(pendingVerificationKey, false);
+    await _mergeLocalUserData({'is_verified': true});
+  }
+
+  /// "Verificar después": entra a la app sin confirmar el correo. Se le
+  /// sigue recordando con un aviso en el inicio.
+  static Future<void> postponeVerification() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(pendingVerificationKey, false);
+  }
+
+  /// Correo de la cuenta si aún no está verificado; `null` si ya lo está
+  /// (o si no se sabe, para no molestar sin motivo).
+  static Future<String?> unverifiedEmail() async {
+    final prefs = await SharedPreferences.getInstance();
+    final json = prefs.getString('usuario_actual') ?? '';
+    if (json.isEmpty) return null;
+    try {
+      final data = jsonDecode(json) as Map<String, dynamic>;
+      if (data['is_verified'] != false) return null;
+      final email = data['email']?.toString() ?? '';
+      return email.isEmpty ? null : email;
+    } catch (_) {
+      return null;
+    }
   }
 
   // =====================================================
@@ -516,6 +646,7 @@ class AuthService {
       'has_password': userData['has_password'] != false,
       'account_type': userData['account_type']?.toString() ?? 'student',
       'company_verified': userData['company_verified'] == true,
+      'is_verified': userData['is_verified'] == true,
     };
 
     await _mergeLocalUserData(backendUserData, preserveOnlyIfSameUser: true);

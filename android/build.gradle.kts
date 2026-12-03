@@ -2,6 +2,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // SDK de HUAWEI ID.
+        maven { url = uri("https://developer.huawei.com/repo/") }
     }
 }
 

@@ -158,11 +158,15 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
     if (!mounted) return;
     _setLoading(false);
 
+    if (error is GoogleSignInException) {
+      debugPrint('Google Sign-In falló: ${error.code} ${error.description}');
+    }
     final message =
-        error is GoogleSignInException
-            ? 'No se pudo iniciar sesión con Google (${error.code.name}).'
-            : error.toString();
-    showAuthMessage(context, message);
+        error is AuthException
+            ? error.message
+            : 'No pudimos entrar con Google. Inténtalo de nuevo o usa tu '
+                'correo y una contraseña.';
+    showSignInProblem(context, message);
   }
 
   @override

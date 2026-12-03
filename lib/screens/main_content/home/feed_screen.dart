@@ -13,6 +13,7 @@ import 'package:connect_do/services/notification_service.dart';
 import 'package:connect_do/services/publication_api_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
+import 'package:connect_do/widgets/feed/verify_email_banner.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/publication_card.dart';
 
@@ -296,6 +297,7 @@ class FeedScreenState extends State<FeedScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               _buildAppBar(palette),
+              const SliverToBoxAdapter(child: VerifyEmailBanner()),
               if (_isLoading)
                 SliverList.builder(
                   itemCount: 3,
