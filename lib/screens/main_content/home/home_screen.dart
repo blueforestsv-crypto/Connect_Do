@@ -10,6 +10,7 @@ import 'package:connect_do/screens/main_content/profile/profile_screen.dart';
 import 'package:connect_do/screens/main_content/publication/newpublication_screen.dart';
 import 'package:connect_do/helpers/profile_completion.dart';
 import 'package:connect_do/screens/profile_setup/complete_profile_screen.dart';
+import 'package:connect_do/screens/settings/account_type_screen.dart';
 import 'package:connect_do/services/chat_service.dart';
 import 'package:connect_do/services/user_service.dart';
 
@@ -117,9 +118,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openCompleteProfile() async {
+    final user = await UserService.getUser();
+    if (!mounted) return;
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const CompleteProfileScreen()),
+      MaterialPageRoute(
+        builder:
+            (_) =>
+                user['account_type'] == 'company'
+                    ? const AccountTypeScreen(editing: true)
+                    : const CompleteProfileScreen(),
+      ),
     );
     _loadProfileCompletion();
   }

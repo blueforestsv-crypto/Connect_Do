@@ -11,7 +11,11 @@ import 'package:connect_do/services/professional_service.dart';
 import 'package:connect_do/widgets/safety/report_sheet.dart';
 import 'package:connect_do/screens/main_content/chats/individual_chat_screen.dart';
 import 'package:connect_do/screens/people/user_posts_screen.dart';
+import 'package:connect_do/models/publication_model.dart';
+import 'package:connect_do/screens/main_content/home/publication_detail_screen.dart';
 import 'package:connect_do/services/contact_service.dart';
+import 'package:connect_do/services/publication_api_service.dart';
+import 'package:connect_do/widgets/feed/opportunity_card.dart';
 import 'package:connect_do/services/profile_service.dart';
 import 'package:connect_do/services/user_service.dart';
 import 'package:connect_do/theme/brand.dart';
@@ -34,6 +38,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Map<String, dynamic>? _profile;
   String? _error;
   bool _busy = false;
+
+  /// Empleos abiertos de la página de una empresa.
+  List<PublicationModel> _jobs = [];
 
   /// Quien mira es una empresa (tampoco conecta con nadie).
   bool _iAmCompany = false;
@@ -63,10 +70,23 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         _profile = profile;
         _error = null;
       });
+      if (profile['account_type'] == 'company') _loadJobs();
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
     }
+  }
+
+  Future<void> _loadJobs() async {
+    try {
+      final jobs = await PublicationApiService().getPublications(
+        authorId: widget.userId,
+        opportunities: true,
+      );
+      if (mounted) {
+        setState(() => _jobs = jobs.where((job) => !job.isClosed).toList());
+      }
+    } catch (_) {}
   }
 
   String _text(String key) {
@@ -134,13 +154,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
-  void _openFollowList({required bool followers}) {
+  void _openFollowList({required bool followers, bool companies = false}) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder:
-            (_) =>
-                FollowListScreen(userId: widget.userId, followers: followers),
+            (_) => FollowListScreen(
+              userId: widget.userId,
+              followers: followers,
+              companies: companies,
+            ),
       ),
     );
   }
@@ -388,7 +411,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ],
               if (isCompany &&
                   (_text('company_sector').isNotEmpty ||
-                      _text('company_size').isNotEmpty)) ...[
+                      _text('company_size').isNotEmpty ||
+                      _text('company_location').isNotEmpty)) ...[
                 const SizedBox(height: 4),
                 Text(
                   [
@@ -396,6 +420,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       _text('company_sector'),
                     if (_text('company_size').isNotEmpty)
                       '${_text('company_size')} personas',
+                    if (_text('company_location').isNotEmpty)
+                      _text('company_location'),
                   ].join(' · '),
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -424,9 +450,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               _FollowCounts(
                 followers: (_profile!['followers_count'] as num?)?.toInt() ?? 0,
                 following: (_profile!['following_count'] as num?)?.toInt() ?? 0,
+                companies:
+                    (_profile!['following_companies_count'] as num?)?.toInt(),
                 followsMe: _profile!['follows_me'] == true && !isMe,
                 onFollowers: () => _openFollowList(followers: true),
                 onFollowing: () => _openFollowList(followers: false),
+                onCompanies:
+                    () => _openFollowList(followers: false, companies: true),
               ),
               const SizedBox(height: 14),
               if (isMe)
@@ -548,19 +578,43 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ),
             ),
           ),
-        if (academic.isNotEmpty)
+        if (isCompany && _text('company_website').isNotEmpty)
+          _Section(
+            title: 'Sitio web',
+            child: _InfoRow(
+              PhosphorIconsRegular.globe,
+              _text('company_website'),
+              onTap: () => _openLink(_text('company_website')),
+            ),
+          ),
+        if (isCompany)
+          _Section(
+            title: 'Empleos abiertos',
+            child:
+                _jobs.isEmpty
+                    ? Text(
+                      'No hay ofertas abiertas por ahora.',
+                      style: TextStyle(
+                        fontFamily: Brand.displayFont,
+                        fontSize: 14,
+                        color: palette.muted,
+                      ),
+                    )
+                    : Column(children: [for (final job in _jobs) _jobRow(job)]),
+          ),
+        if (!isCompany && academic.isNotEmpty)
           _Section(
             title: 'Formación',
             child: Column(
               children: [for (final (i, t) in academic) _InfoRow(i, t)],
             ),
           ),
-        if (entries.isNotEmpty)
+        if (!isCompany && entries.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: ProfileEntriesSection(entries: entries),
           ),
-        if (skills.isNotEmpty)
+        if (!isCompany && skills.isNotEmpty)
           _Section(
             title: 'Habilidades',
             child: Column(
@@ -592,7 +646,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ],
             ),
           ),
-        if (hasCv || _text('portfolio_url').isNotEmpty)
+        if (!isCompany && (hasCv || _text('portfolio_url').isNotEmpty))
           _Section(
             title: 'Trabajo',
             child: Column(
@@ -619,7 +673,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               children: [for (final (i, t) in contact) _InfoRow(i, t)],
             ),
           )
-        else if (!isMe && !limited)
+        else if (!isMe && !limited && !isCompany)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
             child: Row(
@@ -644,6 +698,56 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _jobRow(PublicationModel job) {
+    final palette = AuthPalette.of(context);
+    final (icon, color) = opportunityStyle(job.type);
+
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon, color: color),
+        title: Text(
+          job.displayTitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: Brand.displayFont,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: palette.title,
+          ),
+        ),
+        subtitle: Text(
+          [
+            job.typeLabel,
+            if (job.hasModality) job.modalityLabel,
+            if (job.hasLocation) job.location!,
+          ].join(' · '),
+          style: TextStyle(
+            fontFamily: Brand.displayFont,
+            fontSize: 13,
+            color: palette.muted,
+          ),
+        ),
+        trailing: Icon(
+          PhosphorIconsRegular.caretRight,
+          size: 16,
+          color: palette.muted,
+        ),
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => PublicationDetailScreen(publicationId: job.id),
+            ),
+          );
+          if (mounted) _loadJobs();
+        },
+      ),
     );
   }
 
@@ -869,16 +973,22 @@ class _SkillRow extends StatelessWidget {
 class _FollowCounts extends StatelessWidget {
   final int followers;
   final int following;
+
+  /// Cuántos de los seguidos son empresas (null: no se sabe).
+  final int? companies;
   final bool followsMe;
   final VoidCallback onFollowers;
   final VoidCallback onFollowing;
+  final VoidCallback onCompanies;
 
   const _FollowCounts({
     required this.followers,
     required this.following,
+    required this.companies,
     required this.followsMe,
     required this.onFollowers,
     required this.onFollowing,
+    required this.onCompanies,
   });
 
   @override
@@ -926,7 +1036,15 @@ class _FollowCounts extends StatelessWidget {
               onFollowers,
             ),
             Text('·', style: TextStyle(color: palette.muted)),
-            count(following, 'siguiendo', onFollowing),
+            count(following - (companies ?? 0), 'siguiendo', onFollowing),
+            if (companies != null) ...[
+              Text('·', style: TextStyle(color: palette.muted)),
+              count(
+                companies!,
+                companies == 1 ? 'empresa' : 'empresas',
+                onCompanies,
+              ),
+            ],
           ],
         ),
         if (followsMe)

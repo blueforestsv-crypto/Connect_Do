@@ -3,6 +3,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import 'package:connect_do/models/publication_model.dart';
 import 'package:connect_do/services/application_service.dart';
+import 'package:connect_do/services/user_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/feed/expandable_text.dart';
@@ -54,6 +55,19 @@ class _OpportunityCardState extends State<OpportunityCard> {
 
   bool isApplying = false;
   bool _appliedHere = false;
+
+  /// Quien mira es una empresa: no se postula.
+  bool _iAmCompany = false;
+
+  @override
+  void initState() {
+    super.initState();
+    UserService.getUser().then((user) {
+      if (mounted && user['account_type'] == 'company') {
+        setState(() => _iAmCompany = true);
+      }
+    });
+  }
 
   /// También cuenta las postulaciones hechas antes (cargadas por el feed).
   bool get hasApplied =>
@@ -110,7 +124,19 @@ class _OpportunityCardState extends State<OpportunityCard> {
             onEdited: widget.onEdited,
           ),
           const SizedBox(height: 14),
-          _TypeBadge(icon: icon, color: color, label: post.typeLabel),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _TypeBadge(icon: icon, color: color, label: post.typeLabel),
+              if (post.isClosed)
+                _TypeBadge(
+                  icon: PhosphorIconsRegular.lockSimple,
+                  color: palette.muted,
+                  label: 'Cerrada',
+                ),
+            ],
+          ),
           if (post.title.trim().isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(
@@ -208,6 +234,17 @@ class _OpportunityCardState extends State<OpportunityCard> {
             ),
           ],
         ),
+      );
+    }
+
+    if (widget.post.isClosed || _iAmCompany) {
+      return OutlineActionButton(
+        text:
+            widget.post.isClosed
+                ? 'Esta oferta ya cerró'
+                : 'Las empresas no se postulan',
+        icon: PhosphorIconsRegular.lockSimple,
+        onPressed: null,
       );
     }
 

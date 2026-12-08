@@ -7,7 +7,9 @@ import 'package:connect_do/widgets/common/verified_badge.dart';
 import 'package:connect_do/widgets/safety/report_sheet.dart';
 import 'package:connect_do/models/publication_model.dart';
 import 'package:connect_do/screens/people/user_profile_screen.dart';
+import 'package:connect_do/services/publication_api_service.dart';
 import 'package:connect_do/theme/brand.dart';
+import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/feed/user_avatar.dart';
 
 /// Autor, tiempo, visibilidad y menú de opciones de una publicación.
@@ -44,6 +46,7 @@ class PublicationHeader extends StatelessWidget {
 
   bool get _canDelete => post.isMine && onDelete != null;
   bool get _canEdit => post.isMine && onEdited != null;
+  bool get _canClose => _canEdit && post.canBeClosed;
   bool get _canHide => !post.isMine && onHide != null;
   bool get _canReport => !post.isMine && post.id.isNotEmpty;
 
@@ -244,6 +247,23 @@ class PublicationHeader extends StatelessWidget {
                       if (updated != null) onEdited?.call(updated);
                     },
                   ),
+                if (_canClose)
+                  _OptionTile(
+                    icon:
+                        post.isClosed
+                            ? PhosphorIconsRegular.lockSimpleOpen
+                            : PhosphorIconsRegular.lockSimple,
+                    color: palette.label,
+                    title: post.isClosed ? 'Reabrir oferta' : 'Cerrar oferta',
+                    subtitle:
+                        post.isClosed
+                            ? 'Volverá a recibir postulaciones'
+                            : 'Dejará de recibir postulaciones',
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _toggleClosed(context);
+                    },
+                  ),
                 if (_canDelete)
                   _OptionTile(
                     icon: PhosphorIconsRegular.trash,
@@ -261,6 +281,29 @@ class PublicationHeader extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _toggleClosed(BuildContext context) async {
+    final close = !post.isClosed;
+    try {
+      final updated = await PublicationApiService().setClosed(
+        post.id,
+        closed: close,
+      );
+      onEdited?.call(updated);
+      if (!context.mounted) return;
+      showAuthMessage(
+        context,
+        close ? 'Oferta cerrada' : 'Oferta abierta de nuevo',
+        type: AuthMessageType.success,
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      showAuthMessage(
+        context,
+        error.toString().replaceFirst('Exception: ', ''),
+      );
+    }
   }
 
   void _confirmDelete(BuildContext context) {

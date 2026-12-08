@@ -27,6 +27,9 @@ import 'package:connect_do/utils/responsive_helper.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/publication_card.dart';
 
+import 'package:connect_do/utils/connect_it.dart';
+
+import 'widgets/company_info_tab.dart';
 import 'widgets/profile_header.dart';
 import 'widgets/profile_technical_tab.dart';
 
@@ -41,6 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Sube cada vez que el perfil cambia, para que encabezado y pestaña
   /// vuelvan a leer los datos.
   int _refreshKey = 0;
+  bool _isCompany = false;
 
   @override
   void initState() {
@@ -49,14 +53,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _syncFromServer() async {
+    await _readAccountType();
+    await AuthService.refreshAccount();
     await AuthService.refreshProfileFromBackend();
+    await _readAccountType();
     if (mounted) setState(() => _refreshKey++);
+  }
+
+  Future<void> _readAccountType() async {
+    final user = await UserService.getUser();
+    final isCompany = user['account_type'] == 'company';
+    if (mounted && isCompany != _isCompany) {
+      setState(() => _isCompany = isCompany);
+    }
   }
 
   Future<void> _openEditProfile() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const CompleteProfileScreen()),
+      MaterialPageRoute(
+        builder:
+            (_) =>
+                _isCompany
+                    ? const AccountTypeScreen(editing: true)
+                    : const CompleteProfileScreen(),
+      ),
     );
     if (mounted) setState(() => _refreshKey++);
   }
@@ -83,16 +104,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   SliverPersistentHeader(
                     pinned: true,
-                    delegate: _TabBarDelegate(palette: palette),
+                    delegate: _TabBarDelegate(
+                      palette: palette,
+                      isCompany: _isCompany,
+                    ),
                   ),
                 ],
             body: TabBarView(
               children: [
-                ProfileTechnicalTab(
-                  refreshKey: _refreshKey,
-                  onEditProfile: _openEditProfile,
-                  onProfileChanged: () => setState(() => _refreshKey++),
-                ),
+                if (_isCompany)
+                  CompanyInfoTab(
+                    refreshKey: _refreshKey,
+                    onEdit: _openEditProfile,
+                  )
+                else
+                  ProfileTechnicalTab(
+                    refreshKey: _refreshKey,
+                    onEditProfile: _openEditProfile,
+                    onProfileChanged: () => setState(() => _refreshKey++),
+                  ),
                 const UserPublicationsTab(),
                 const ContactsScreen(showAppBar: false),
                 const SavedPublicationsTab(),
@@ -115,6 +145,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: Colors.transparent,
       builder:
           (sheetContext) => _SettingsSheet(
+            isCompany: _isCompany,
+            onAccountChanged: _syncFromServer,
             onEditProfile: () {
               Navigator.pop(sheetContext);
               _openEditProfile();
@@ -210,8 +242,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 // =====================================================
 class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   final AuthPalette palette;
+  final bool isCompany;
 
-  _TabBarDelegate({required this.palette});
+  _TabBarDelegate({required this.palette, required this.isCompany});
 
   @override
   double get minExtent => 60;
@@ -258,11 +291,11 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
-          tabs: const [
-            Tab(text: 'Perfil'),
-            Tab(text: 'Posts'),
-            Tab(text: 'Red'),
-            Tab(text: 'Guardadas'),
+          tabs: [
+            Tab(text: isCompany ? 'Página' : 'Perfil'),
+            const Tab(text: 'Posts'),
+            const Tab(text: 'Red'),
+            const Tab(text: 'Guardadas'),
           ],
         ),
       ),
@@ -271,19 +304,26 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _TabBarDelegate oldDelegate) =>
-      oldDelegate.palette.isDark != palette.isDark;
+      oldDelegate.palette.isDark != palette.isDark ||
+      oldDelegate.isCompany != isCompany;
 }
 
 // =====================================================
 // HOJA DE CONFIGURACIÓN
 // =====================================================
 class _SettingsSheet extends StatefulWidget {
+  final bool isCompany;
+
+  /// Al volver de "Tipo de cuenta".
+  final VoidCallback onAccountChanged;
   final VoidCallback onEditProfile;
   final VoidCallback onChangeEmail;
   final VoidCallback onChangePassword;
   final VoidCallback onLogout;
 
   const _SettingsSheet({
+    required this.isCompany,
+    required this.onAccountChanged,
     required this.onEditProfile,
     required this.onChangeEmail,
     required this.onChangePassword,
@@ -394,8 +434,11 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             _group(palette, 'Cuenta', [
               _SettingsTile(
                 icon: PhosphorIconsRegular.userCircle,
-                title: 'Editar perfil',
-                subtitle: 'Estudios, habilidades, teléfono y CV',
+                title: widget.isCompany ? 'Editar página' : 'Editar perfil',
+                subtitle:
+                    widget.isCompany
+                        ? 'Nombre, descripción, sitio web y ubicación'
+                        : 'Estudios, habilidades, teléfono y CV',
                 onTap: widget.onEditProfile,
               ),
               _SettingsTile(
@@ -413,8 +456,25 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 icon: PhosphorIconsRegular.buildings,
                 title: 'Tipo de cuenta',
                 subtitle: 'Personal o empresa (para publicar empleos)',
-                onTap: () => _open(const AccountTypeScreen()),
+                onTap: () async {
+                  final onChanged = widget.onAccountChanged;
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  await navigator.push(
+                    MaterialPageRoute(
+                      builder: (_) => const AccountTypeScreen(),
+                    ),
+                  );
+                  onChanged();
+                },
               ),
+              if (widget.isCompany)
+                _SettingsTile(
+                  icon: PhosphorIconsRegular.desktop,
+                  title: 'Gestionar en Connect It',
+                  subtitle: 'Vacantes, candidatos y talento desde la web',
+                  onTap: () => openConnectIt(context),
+                ),
             ]),
             _group(palette, 'Preferencias', [
               _SettingsTile(
@@ -429,26 +489,28 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   },
                 ),
               ),
-              _SettingsTile(
-                icon: PhosphorIconsRegular.eyeSlash,
-                title: 'Perfil privado',
-                subtitle: 'Solo tus contactos ven tu información y posts',
-                trailing:
-                    _isPrivate == null
-                        ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Brand.blue,
+              // Una página de empresa es pública.
+              if (!widget.isCompany || _isPrivate == true)
+                _SettingsTile(
+                  icon: PhosphorIconsRegular.eyeSlash,
+                  title: 'Perfil privado',
+                  subtitle: 'Solo tus contactos ven tu información y posts',
+                  trailing:
+                      _isPrivate == null
+                          ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Brand.blue,
+                            ),
+                          )
+                          : Switch.adaptive(
+                            value: _isPrivate!,
+                            activeTrackColor: Brand.blue,
+                            onChanged: _savingPrivacy ? null : _setPrivate,
                           ),
-                        )
-                        : Switch.adaptive(
-                          value: _isPrivate!,
-                          activeTrackColor: Brand.blue,
-                          onChanged: _savingPrivacy ? null : _setPrivate,
-                        ),
-              ),
+                ),
             ]),
             _group(palette, 'Privacidad y seguridad', [
               _SettingsTile(

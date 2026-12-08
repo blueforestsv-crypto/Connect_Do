@@ -64,11 +64,18 @@ class ContactService {
   static Future<List<Map<String, dynamic>>> searchUsers({
     required String query,
     int limit = 20,
+
+    /// Sin empresas (tienen su propia lista).
+    bool peopleOnly = false,
   }) async {
     final headers = await _headers();
 
-    final uri = Uri.parse(
-      '${ApiConfig.baseUrl}/contacts/users/search?q=$query&limit=$limit',
+    final uri = Uri.parse('${ApiConfig.baseUrl}/contacts/users/search').replace(
+      queryParameters: {
+        'q': query,
+        'limit': '$limit',
+        if (peopleOnly) 'people_only': 'true',
+      },
     );
 
     final response = await http.get(uri, headers: headers);

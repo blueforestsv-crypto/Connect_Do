@@ -117,6 +117,9 @@ class PublicationModel {
   final bool authorIsCompany;
   final bool authorVerified;
 
+  /// Oferta cerrada: ya no recibe postulaciones.
+  final bool isClosed;
+
   PublicationModel({
     required this.id,
     required this.userName,
@@ -141,6 +144,7 @@ class PublicationModel {
     this.isMine = false,
     this.authorIsCompany = false,
     this.authorVerified = false,
+    this.isClosed = false,
     this.mentions = const [],
   });
 
@@ -174,6 +178,7 @@ class PublicationModel {
       isMine: isMine,
       authorIsCompany: authorIsCompany,
       authorVerified: authorVerified,
+      isClosed: isClosed,
       mentions: mentions,
     );
   }
@@ -266,6 +271,9 @@ class PublicationModel {
         type == 'freelance';
   }
 
+  /// Solo los empleos y pasantías se cierran y reabren.
+  bool get canBeClosed => type == 'job' || type == 'internship';
+
   PublicationMediaItem? get firstMedia {
     if (mediaItems.isEmpty) {
       return null;
@@ -297,6 +305,7 @@ class PublicationModel {
       'liked_by_me': likedByMe,
       'saved_by_me': savedByMe,
       'is_mine': isMine,
+      'is_closed': isClosed,
     };
   }
 
@@ -372,6 +381,7 @@ class PublicationModel {
       likedByMe: json['liked_by_me'] == true,
       savedByMe: json['saved_by_me'] == true,
       isMine: json['is_mine'] == true,
+      isClosed: json['is_closed'] == true,
       authorIsCompany:
           json['author'] is Map &&
           (json['author'] as Map)['account_type'] == 'company',

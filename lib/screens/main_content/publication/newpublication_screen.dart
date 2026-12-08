@@ -20,7 +20,14 @@ import 'package:connect_do/widgets/feed/user_avatar.dart';
 class NewPublicationScreen extends StatefulWidget {
   final VoidCallback onBackToFeed;
 
-  const NewPublicationScreen({super.key, required this.onBackToFeed});
+  /// Tipo ya elegido al abrir ("Publicar oferta" de una empresa).
+  final String initialType;
+
+  const NewPublicationScreen({
+    super.key,
+    required this.onBackToFeed,
+    this.initialType = 'general',
+  });
 
   @override
   State<NewPublicationScreen> createState() => _NewPublicationScreenState();
@@ -76,7 +83,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
   final MentionTracker _mentions = MentionTracker();
   final _locationController = TextEditingController();
 
-  String _type = 'general';
+  late String _type = widget.initialType;
   String _visibility = 'contacts';
   String? _modality;
   final List<_PickedMedia> _images = [];
@@ -133,6 +140,8 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
     if (!mounted) return;
     setState(() {
       _isCompany = user['account_type'] == 'company';
+      // Una empresa no tiene contactos: publica para todos.
+      if (_isCompany && _visibility == 'contacts') _visibility = 'public';
       _myName = name.isEmpty ? 'Tú' : name;
       _myPhoto =
           photo.isNotEmpty ? photo : user['google_photo_url']?.toString() ?? '';
@@ -388,7 +397,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
     _mentions.clear();
     _locationController.clear();
     setState(() {
-      _type = 'general';
+      _type = widget.initialType;
       _modality = null;
       _images.clear();
       _isPublishing = false;
@@ -435,7 +444,9 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                     ),
                   ),
                 ),
-                for (final option in _visibilities)
+                for (final option in _visibilities.where(
+                  (v) => !_isCompany || v.value != 'contacts',
+                ))
                   ListTile(
                     leading: Icon(
                       option.icon,

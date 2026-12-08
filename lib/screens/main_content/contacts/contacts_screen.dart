@@ -6,12 +6,14 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:connect_do/models/contact_request_model.dart';
 import 'package:connect_do/screens/people/user_profile_screen.dart';
 import 'package:connect_do/services/contact_service.dart';
+import 'package:connect_do/services/social_service.dart';
 import 'package:connect_do/services/user_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/auth/auth_layout.dart';
 import 'package:connect_do/widgets/feed/user_avatar.dart';
+import 'package:connect_do/widgets/social/person_tile.dart';
 
 /// Red de contactos: buscar personas, contactos y solicitudes.
 class ContactsScreen extends StatefulWidget {
@@ -40,6 +42,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
   List<Map<String, dynamic>> _searchResults = [];
   List<Map<String, dynamic>> _contacts = [];
+
+  /// Páginas de empresas: aparte de las personas.
+  List<PersonCard> _companies = [];
   List<ContactRequestModel> _receivedRequests = [];
   List<ContactRequestModel> _sentRequests = [];
 
@@ -93,10 +98,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
       List<Map<String, dynamic>> searchResults = [];
       try {
-        searchResults = await ContactService.searchUsers(query: _searchQuery);
+        searchResults = await _findPeople();
       } catch (_) {
         searchResults = [];
       }
+      final companies = await _findCompanies();
 
       if (!mounted) return;
       setState(() {
@@ -104,6 +110,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
         _receivedRequests = received;
         _sentRequests = sent;
         _searchResults = searchResults;
+        _companies = companies;
         isLoading = false;
       });
     } catch (_) {
@@ -113,15 +120,34 @@ class _ContactsScreenState extends State<ContactsScreen> {
     }
   }
 
+  /// Solo personas (el filtro de aquí cubre un servidor sin actualizar).
+  Future<List<Map<String, dynamic>>> _findPeople() async {
+    final found = await ContactService.searchUsers(
+      query: _searchQuery,
+      peopleOnly: true,
+    );
+    return found.where((u) => u['account_type'] != 'company').toList();
+  }
+
+  Future<List<PersonCard>> _findCompanies() async {
+    try {
+      return await SocialService.companies(query: _searchQuery);
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<void> _searchUsers() async {
     if (!mounted) return;
     setState(() => isSearching = true);
 
     try {
-      final results = await ContactService.searchUsers(query: _searchQuery);
+      final results = await _findPeople();
+      final companies = await _findCompanies();
       if (!mounted) return;
       setState(() {
         _searchResults = results;
+        _companies = companies;
         isSearching = false;
       });
     } catch (_) {
@@ -213,7 +239,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
     }).toList();
   }
 
-  int get _safeInitialTabIndex => widget.initialTabIndex.clamp(0, 3);
+  /// Una empresa no tiene contactos ni solicitudes.
+  int get _tabCount => _iAmCompany ? 2 : 5;
+
+  int get _safeInitialTabIndex =>
+      widget.initialTabIndex.clamp(0, _tabCount - 1);
 
   // ===============================
   // UI
@@ -261,7 +291,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
                 ),
               )
               : DefaultTabController(
-                length: 4,
+                key: ValueKey(_tabCount),
+                length: _tabCount,
                 initialIndex: _safeInitialTabIndex,
                 child: Column(
                   children: [
@@ -271,9 +302,12 @@ class _ContactsScreenState extends State<ContactsScreen> {
                       child: TabBarView(
                         children: [
                           _buildPeopleSearchList(),
-                          _buildContactsList(),
-                          _buildReceivedRequests(),
-                          _buildSentRequests(),
+                          _buildCompaniesList(),
+                          if (!_iAmCompany) ...[
+                            _buildContactsList(),
+                            _buildReceivedRequests(),
+                            _buildSentRequests(),
+                          ],
                         ],
                       ),
                     ),
@@ -410,9 +444,12 @@ class _ContactsScreenState extends State<ContactsScreen> {
         ),
         tabs: [
           tab('Personas', _searchResults.length),
-          tab('Contactos', _filteredContacts.length),
-          tab('Recibidas', _filteredReceivedRequests.length, highlight: true),
-          tab('Enviadas', _filteredSentRequests.length),
+          tab('Empresas', _companies.length),
+          if (!_iAmCompany) ...[
+            tab('Contactos', _filteredContacts.length),
+            tab('Recibidas', _filteredReceivedRequests.length, highlight: true),
+            tab('Enviadas', _filteredSentRequests.length),
+          ],
         ],
       ),
     );
@@ -463,6 +500,31 @@ class _ContactsScreenState extends State<ContactsScreen> {
     );
   }
 
+  Widget _buildCompaniesList() {
+    if (_companies.isEmpty) {
+      return _buildEmptyState(
+        icon: PhosphorIconsRegular.buildings,
+        title:
+            _searchQuery.isEmpty
+                ? 'Aún no hay empresas'
+                : 'No encontramos empresas',
+        subtitle:
+            _searchQuery.isEmpty
+                ? 'Las páginas de empresas que puedes seguir aparecerán aquí.'
+                : 'Prueba con otro nombre o sector.',
+      );
+    }
+
+    return _list(
+      itemCount: _companies.length,
+      item:
+          (context, index) => PersonTile(
+            key: ValueKey(_companies[index].id),
+            person: _companies[index],
+          ),
+    );
+  }
+
   Widget _buildSearchUserTile(Map<String, dynamic> user) {
     final name = _buildUserName(user);
     final email = user['email']?.toString() ?? '';
@@ -470,7 +532,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
     final photo = user['profile_image_base64']?.toString() ?? '';
     final status = user['contact_status']?.toString();
     final userId = user['id']?.toString() ?? '';
-    final isCompany = user['account_type'] == 'company';
 
     void openProfile() => Navigator.push(
       context,
@@ -478,14 +539,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
     );
 
     final Widget trailing;
-    if (isCompany || _iAmCompany) {
-      // Empresas: páginas que se siguen, no se agregan como contacto.
+    if (_iAmCompany) {
+      // Una empresa no agrega contactos.
       trailing = _SmallButton(
-        label: isCompany ? 'Ver página' : 'Ver perfil',
-        icon:
-            isCompany
-                ? PhosphorIconsRegular.buildings
-                : PhosphorIconsRegular.userCircle,
+        label: 'Ver perfil',
+        icon: PhosphorIconsRegular.userCircle,
         onTap: openProfile,
       );
     } else if (status == null ||
@@ -511,12 +569,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
     return _UserTile(
       name: name,
       photo: photo,
-      subtitle:
-          isCompany
-              ? 'Empresa'
-              : career.isNotEmpty
-              ? career
-              : email,
+      subtitle: career.isNotEmpty ? career : email,
       trailing: trailing,
       onTap: userId.isEmpty ? null : openProfile,
     );

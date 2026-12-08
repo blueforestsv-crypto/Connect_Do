@@ -93,8 +93,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       'comment_reply' ||
       'comment_like' when notification.publicationId != null =>
         PublicationDetailScreen(publicationId: notification.publicationId!),
-      'contact_request' => const ContactsScreen(initialTabIndex: 2),
-      'contact_accepted' => const ContactsScreen(initialTabIndex: 1),
+      'contact_request' => const ContactsScreen(initialTabIndex: 3),
+      'contact_accepted' => const ContactsScreen(initialTabIndex: 2),
       'message' || 'application_contact' when notification.actorId.isNotEmpty =>
         IndividualChatScreen(
           chatId: notification.actorId,

@@ -13,6 +13,8 @@ import 'package:connect_do/services/profile_service.dart';
 import 'package:connect_do/services/user_service.dart';
 import 'package:connect_do/screens/applications/my_applications_screen.dart';
 import 'package:connect_do/screens/applications/received_applications_screen.dart';
+import 'package:connect_do/screens/main_content/publication/newpublication_screen.dart';
+import 'package:connect_do/utils/connect_it.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/academic_options.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
@@ -44,6 +46,14 @@ class _ProfileHeaderState extends State<ProfileHeader> {
   int? _followers;
   int? _following;
 
+  /// Cuántos de los que sigo son empresas (null: el servidor no lo dice).
+  int? _followingCompanies;
+
+  /// "Tecnología · 11-50 personas · San Salvador" (cuentas de empresa).
+  String _companyLine = '';
+
+  bool get _isCompany => _user['account_type'] == 'company';
+
   @override
   void initState() {
     super.initState();
@@ -67,14 +77,24 @@ class _ProfileHeaderState extends State<ProfileHeader> {
       setState(() {
         _followers = (me['followers_count'] as num?)?.toInt();
         _following = (me['following_count'] as num?)?.toInt();
+        _followingCompanies =
+            (me['following_companies_count'] as num?)?.toInt();
+        final size = me['company_size']?.toString() ?? '';
+        _companyLine = [
+          me['company_sector']?.toString() ?? '',
+          if (size.isNotEmpty) '$size personas',
+          me['company_location']?.toString() ?? '',
+        ].where((part) => part.isNotEmpty).join(' · ');
       });
     } catch (_) {}
   }
 
-  void _openFollows({required bool followers}) {
+  void _openFollows({required bool followers, bool companies = false}) {
     final id = _str('id');
     if (id.isEmpty) return;
-    _push(FollowListScreen(userId: id, followers: followers));
+    _push(
+      FollowListScreen(userId: id, followers: followers, companies: companies),
+    );
   }
 
   String _str(String key) => _user[key]?.toString().trim() ?? '';
@@ -164,8 +184,10 @@ class _ProfileHeaderState extends State<ProfileHeader> {
   @override
   Widget build(BuildContext context) {
     final palette = AuthPalette.of(context);
+    final companies = _followingCompanies;
     final percent = ProfileCompletion.percent(_user);
-    final studies = _studies;
+    final studies =
+        _isCompany ? (_companyLine.isEmpty ? null : _companyLine) : _studies;
     final email = _str('email');
 
     return Padding(
@@ -229,7 +251,9 @@ class _ProfileHeaderState extends State<ProfileHeader> {
                           Row(
                             children: [
                               Icon(
-                                PhosphorIconsRegular.student,
+                                _isCompany
+                                    ? PhosphorIconsRegular.buildings
+                                    : PhosphorIconsRegular.student,
                                 size: 15,
                                 color:
                                     studies == null
@@ -239,7 +263,10 @@ class _ProfileHeaderState extends State<ProfileHeader> {
                               const SizedBox(width: 5),
                               Flexible(
                                 child: Text(
-                                  studies ?? 'Agrega tu carrera',
+                                  studies ??
+                                      (_isCompany
+                                          ? 'Página de empresa'
+                                          : 'Agrega tu carrera'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -275,23 +302,39 @@ class _ProfileHeaderState extends State<ProfileHeader> {
                 ),
                 if (percent < 100) ...[
                   const SizedBox(height: 16),
-                  _CompletionBar(percent: percent, onTap: widget.onEditProfile),
+                  _CompletionBar(
+                    percent: percent,
+                    isCompany: _isCompany,
+                    onTap: widget.onEditProfile,
+                  ),
                 ],
                 if (_followers != null) ...[
                   const SizedBox(height: 12),
-                  Row(
+                  Wrap(
+                    spacing: 18,
+                    runSpacing: 6,
                     children: [
                       _Count(
                         value: _followers!,
                         label: _followers == 1 ? 'seguidor' : 'seguidores',
                         onTap: () => _openFollows(followers: true),
                       ),
-                      const SizedBox(width: 18),
+                      // Solo personas: las empresas tienen su columna.
                       _Count(
-                        value: _following ?? 0,
+                        value: (_following ?? 0) - (companies ?? 0),
                         label: 'siguiendo',
                         onTap: () => _openFollows(followers: false),
                       ),
+                      if (companies != null)
+                        _Count(
+                          value: companies,
+                          label: companies == 1 ? 'empresa' : 'empresas',
+                          onTap:
+                              () => _openFollows(
+                                followers: false,
+                                companies: true,
+                              ),
+                        ),
                     ],
                   ),
                 ],
@@ -308,49 +351,63 @@ class _ProfileHeaderState extends State<ProfileHeader> {
                   ),
                 const SizedBox(height: 16),
                 OutlineActionButton(
-                  text: 'Editar perfil',
+                  text: _isCompany ? 'Editar página' : 'Editar perfil',
                   icon: PhosphorIconsRegular.pencilSimple,
                   onPressed: widget.onEditProfile,
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _QuickLink(
+                _linkRow(
+                  _isCompany
+                      ? _QuickLink(
+                        icon: PhosphorIconsRegular.tray,
+                        label: 'Candidatos',
+                        onTap: () => _push(const ReceivedApplicationsScreen()),
+                      )
+                      : _QuickLink(
                         icon: PhosphorIconsRegular.paperPlaneTilt,
                         label: 'Mis postulaciones',
                         onTap: () => _push(const MyApplicationsScreen()),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _QuickLink(
+                  _isCompany
+                      ? _QuickLink(
+                        icon: PhosphorIconsRegular.megaphone,
+                        label: 'Publicar oferta',
+                        onTap:
+                            () => _push(
+                              Builder(
+                                builder:
+                                    (routeContext) => NewPublicationScreen(
+                                      initialType: 'job',
+                                      onBackToFeed:
+                                          () => Navigator.pop(routeContext),
+                                    ),
+                              ),
+                            ),
+                      )
+                      : _QuickLink(
                         icon: PhosphorIconsRegular.tray,
                         label: 'Recibidas',
                         onTap: () => _push(const ReceivedApplicationsScreen()),
                       ),
-                    ),
-                  ],
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _QuickLink(
-                        icon: PhosphorIconsRegular.eye,
-                        label: 'Quién me vio',
-                        onTap: () => _push(const ProfileViewsScreen()),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _QuickLink(
+                _linkRow(
+                  _QuickLink(
+                    icon: PhosphorIconsRegular.eye,
+                    label: 'Quién me vio',
+                    onTap: () => _push(const ProfileViewsScreen()),
+                  ),
+                  _isCompany
+                      ? _QuickLink(
+                        icon: PhosphorIconsRegular.desktop,
+                        label: 'Connect It',
+                        onTap: () => openConnectIt(context),
+                      )
+                      : _QuickLink(
                         icon: PhosphorIconsRegular.briefcase,
                         label: 'Empleos',
                         onTap: () => _push(const JobsScreen()),
                       ),
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -359,6 +416,14 @@ class _ProfileHeaderState extends State<ProfileHeader> {
       ),
     );
   }
+
+  Widget _linkRow(Widget left, Widget right) => Row(
+    children: [
+      Expanded(child: left),
+      const SizedBox(width: 10),
+      Expanded(child: right),
+    ],
+  );
 
   void _push(Widget screen) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
@@ -428,9 +493,14 @@ class _ProfileHeaderState extends State<ProfileHeader> {
 
 class _CompletionBar extends StatelessWidget {
   final int percent;
+  final bool isCompany;
   final VoidCallback onTap;
 
-  const _CompletionBar({required this.percent, required this.onTap});
+  const _CompletionBar({
+    required this.percent,
+    required this.isCompany,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -449,16 +519,19 @@ class _CompletionBar extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(
-                  'Tu perfil está al $percent%',
-                  style: TextStyle(
-                    fontFamily: Brand.displayFont,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: palette.label,
+                Expanded(
+                  child: Text(
+                    isCompany
+                        ? 'Tu página está al $percent%'
+                        : 'Tu perfil está al $percent%',
+                    style: TextStyle(
+                      fontFamily: Brand.displayFont,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.label,
+                    ),
                   ),
                 ),
-                const Spacer(),
                 const Text(
                   'Completar',
                   style: TextStyle(

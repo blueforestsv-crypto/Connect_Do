@@ -110,6 +110,27 @@ class PublicationApiService {
     }
   }
 
+  /// Cierra o reabre una oferta propia (empleo o pasantía).
+  Future<PublicationModel> setClosed(
+    String publicationId, {
+    required bool closed,
+  }) async {
+    final response = await http.patch(
+      ApiConfig.uri('/publications/$publicationId/close'),
+      headers: await _headers(json: true),
+      body: jsonEncode({'closed': closed}),
+    );
+
+    _ensureOk(
+      response,
+      closed ? 'No se pudo cerrar la oferta.' : 'No se pudo reabrir la oferta.',
+    );
+
+    return PublicationModel.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
   // =====================================================
   // CREAR PUBLICACIÓN
   // =====================================================

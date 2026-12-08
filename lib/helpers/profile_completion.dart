@@ -8,6 +8,16 @@ class ProfileCompletion {
   static Map<String, bool> _checks(Map<String, dynamic> user) {
     final skills = user['skills'];
 
+    // Una empresa no tiene carrera, CV ni habilidades.
+    if (user['account_type'] == 'company') {
+      return {
+        'description': _has(user, 'description'),
+        'photo':
+            _has(user, 'profile_image_base64') ||
+            _has(user, 'google_photo_url'),
+      };
+    }
+
     return {
       'university': _has(user, 'university'),
       'career': _has(user, 'career'),

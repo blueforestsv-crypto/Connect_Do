@@ -201,8 +201,8 @@ class PushService {
       'message' ||
       'group_message' ||
       'application_contact' => const ChatListScreen(),
-      'contact_request' => const ContactsScreen(initialTabIndex: 2),
-      'contact_accepted' => const ContactsScreen(initialTabIndex: 1),
+      'contact_request' => const ContactsScreen(initialTabIndex: 3),
+      'contact_accepted' => const ContactsScreen(initialTabIndex: 2),
       'application_new' => const ReceivedApplicationsScreen(),
       'application_status' => const MyApplicationsScreen(),
       _ => const NotificationsScreen(),

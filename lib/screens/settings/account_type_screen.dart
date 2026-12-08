@@ -13,7 +13,10 @@ import 'package:connect_do/widgets/common/verified_badge.dart';
 /// Elegir entre cuenta de estudiante o de empresa. Solo las empresas
 /// publican empleos y pasantías; las verificadas llevan la insignia ✓.
 class AccountTypeScreen extends StatefulWidget {
-  const AccountTypeScreen({super.key});
+  /// Editar la página de una empresa (sin las opciones de tipo de cuenta).
+  final bool editing;
+
+  const AccountTypeScreen({super.key, this.editing = false});
 
   @override
   State<AccountTypeScreen> createState() => _AccountTypeScreenState();
@@ -24,6 +27,9 @@ class _AccountTypeScreenState extends State<AccountTypeScreen> {
 
   final _name = TextEditingController();
   final _sector = TextEditingController();
+  final _bio = TextEditingController();
+  final _website = TextEditingController();
+  final _location = TextEditingController();
   String? _size;
 
   String _type = 'student';
@@ -31,6 +37,9 @@ class _AccountTypeScreenState extends State<AccountTypeScreen> {
   bool _verified = false;
   bool _requested = false;
   bool _loading = true;
+
+  /// Sin los datos del servidor no se guarda: se borrarían los que ya hay.
+  bool _loadedProfile = false;
   bool _saving = false;
 
   @override
@@ -43,6 +52,9 @@ class _AccountTypeScreenState extends State<AccountTypeScreen> {
   void dispose() {
     _name.dispose();
     _sector.dispose();
+    _bio.dispose();
+    _website.dispose();
+    _location.dispose();
     super.dispose();
   }
 
@@ -56,6 +68,10 @@ class _AccountTypeScreenState extends State<AccountTypeScreen> {
       _verified = user['company_verified'] == true;
       _name.text = profile?['company_name']?.toString() ?? '';
       _sector.text = profile?['company_sector']?.toString() ?? '';
+      _bio.text = profile?['bio']?.toString() ?? '';
+      _website.text = profile?['company_website']?.toString() ?? '';
+      _location.text = profile?['company_location']?.toString() ?? '';
+      _loadedProfile = profile != null;
       _size = profile?['company_size']?.toString();
       if (!_sizes.contains(_size)) _size = null;
       _loading = false;
@@ -67,6 +83,21 @@ class _AccountTypeScreenState extends State<AccountTypeScreen> {
       showAuthMessage(context, 'Escribe el nombre de la empresa.');
       return;
     }
+    final website = _website.text.trim();
+    if (_type == 'company' &&
+        website.isNotEmpty &&
+        (!website.contains('.') || website.contains(' '))) {
+      showAuthMessage(
+        context,
+        'Escribe un sitio web válido (ej.: empresa.com).',
+      );
+      return;
+    }
+    if (!_loadedProfile) {
+      showAuthMessage(context, 'Revisa tu conexión y vuelve a intentarlo.');
+      _load();
+      return;
+    }
     setState(() => _saving = true);
     try {
       final result = await ProfessionalService.setAccountType(
@@ -74,8 +105,14 @@ class _AccountTypeScreenState extends State<AccountTypeScreen> {
         companyName: _type == 'company' ? _name.text.trim() : null,
         sector: _sector.text.trim(),
         size: _size,
+        website: _type == 'company' ? _website.text.trim() : null,
+        location: _type == 'company' ? _location.text.trim() : null,
       );
+      if (_type == 'company') {
+        await ProfileService.updateMyProfile(bio: _bio.text.trim());
+      }
       await AuthService.refreshAccount();
+      await AuthService.refreshProfileFromBackend();
       if (!mounted) return;
       setState(() {
         _savedType = result['account_type']?.toString() ?? _type;
@@ -84,7 +121,9 @@ class _AccountTypeScreenState extends State<AccountTypeScreen> {
       });
       showAuthMessage(
         context,
-        _type == 'company'
+        widget.editing
+            ? 'Página actualizada'
+            : _type == 'company'
             ? 'Ahora eres una cuenta de empresa'
             : 'Ahora eres una cuenta personal',
         type: AuthMessageType.success,
@@ -130,7 +169,10 @@ class _AccountTypeScreenState extends State<AccountTypeScreen> {
 
     return Scaffold(
       backgroundColor: palette.background,
-      appBar: brandAppBar(context, 'Tipo de cuenta'),
+      appBar: brandAppBar(
+        context,
+        widget.editing ? 'Editar página' : 'Tipo de cuenta',
+      ),
       body:
           _loading
               ? const Center(
@@ -139,31 +181,72 @@ class _AccountTypeScreenState extends State<AccountTypeScreen> {
               : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  _Option(
-                    selected: _type == 'student',
-                    icon: PhosphorIconsRegular.student,
-                    title: 'Personal',
-                    subtitle:
-                        'Estudiantes y profesionales: postúlate, conecta y '
-                        'publica.',
-                    onTap: () => setState(() => _type = 'student'),
-                  ),
-                  const SizedBox(height: 10),
-                  _Option(
-                    selected: _type == 'company',
-                    icon: PhosphorIconsRegular.buildings,
-                    title: 'Empresa',
-                    subtitle:
-                        'Publica empleos y pasantías y recibe postulaciones.',
-                    onTap: () => setState(() => _type = 'company'),
-                  ),
-                  if (_type == 'company') ...[
+                  if (!widget.editing) ...[
+                    _Option(
+                      selected: _type == 'student',
+                      icon: PhosphorIconsRegular.student,
+                      title: 'Personal',
+                      subtitle:
+                          'Estudiantes y profesionales: postúlate, conecta y '
+                          'publica.',
+                      onTap: () => setState(() => _type = 'student'),
+                    ),
+                    const SizedBox(height: 10),
+                    _Option(
+                      selected: _type == 'company',
+                      icon: PhosphorIconsRegular.buildings,
+                      title: 'Empresa',
+                      subtitle:
+                          'Publica empleos y pasantías y recibe postulaciones.',
+                      onTap: () => setState(() => _type = 'company'),
+                    ),
                     const SizedBox(height: 20),
+                  ],
+                  if (_type == 'company') ...[
                     AuthTextField(
                       controller: _name,
                       label: 'Nombre de la empresa',
                       hint: 'Tech SV',
                       icon: PhosphorIconsRegular.buildings,
+                      enabled: !_saving,
+                    ),
+                    if (_verified)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Si cambias el nombre, volveremos a revisar tu '
+                          'verificación.',
+                          style: TextStyle(
+                            fontFamily: Brand.displayFont,
+                            fontSize: 12.5,
+                            color: palette.muted,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 14),
+                    AuthTextField(
+                      controller: _bio,
+                      label: 'Sobre la empresa (opcional)',
+                      hint: 'A qué se dedican y qué buscan',
+                      icon: PhosphorIconsRegular.textAlignLeft,
+                      maxLines: 4,
+                      enabled: !_saving,
+                    ),
+                    const SizedBox(height: 14),
+                    AuthTextField(
+                      controller: _website,
+                      label: 'Sitio web (opcional)',
+                      hint: 'miempresa.com',
+                      icon: PhosphorIconsRegular.globe,
+                      keyboardType: TextInputType.url,
+                      enabled: !_saving,
+                    ),
+                    const SizedBox(height: 14),
+                    AuthTextField(
+                      controller: _location,
+                      label: 'Ubicación (opcional)',
+                      hint: 'San Salvador',
+                      icon: PhosphorIconsRegular.mapPin,
                       enabled: !_saving,
                     ),
                     const SizedBox(height: 14),

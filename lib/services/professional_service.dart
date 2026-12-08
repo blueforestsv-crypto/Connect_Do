@@ -226,6 +226,8 @@ class ProfessionalService {
     String? companyName,
     String? sector,
     String? size,
+    String? website,
+    String? location,
   }) async {
     final response = await http.put(
       _uri('/auth/account-type'),
@@ -235,6 +237,8 @@ class ProfessionalService {
         if (companyName != null) 'company_name': companyName,
         if (sector != null && sector.isNotEmpty) 'company_sector': sector,
         if (size != null && size.isNotEmpty) 'company_size': size,
+        if (website != null) 'company_website': website,
+        if (location != null) 'company_location': location,
       }),
     );
     return Map<String, dynamic>.from(

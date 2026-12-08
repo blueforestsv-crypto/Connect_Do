@@ -136,12 +136,26 @@ class SocialService {
   static Future<List<PersonCard>> followList(
     String userId, {
     required bool followers,
+    required bool companies,
   }) async {
     final response = await http.get(
-      _uri('/users/$userId/${followers ? 'followers' : 'following'}'),
+      _uri('/users/$userId/${followers ? 'followers' : 'following'}', {
+        'kind': companies ? 'companies' : 'people',
+      }),
       headers: await _headers(),
     );
-    return _people(_decode(response, 'No se pudo cargar la lista.'));
+    return _people(
+      _decode(response, 'No se pudo cargar la lista.'),
+    ).where((person) => person.isCompany == companies).toList();
+  }
+
+  /// Páginas de empresas (primero las que sigo).
+  static Future<List<PersonCard>> companies({String query = ''}) async {
+    final response = await http.get(
+      _uri('/companies', {if (query.isNotEmpty) 'q': query}),
+      headers: await _headers(),
+    );
+    return _people(_decode(response, 'No se pudieron cargar las empresas.'));
   }
 
   // ---------------- explorar ----------------
