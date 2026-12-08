@@ -13,6 +13,7 @@ import 'package:connect_do/services/notification_service.dart';
 import 'package:connect_do/services/publication_api_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
+import 'package:connect_do/widgets/feed/people_suggestions.dart';
 import 'package:connect_do/widgets/feed/verify_email_banner.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/publication_card.dart';
@@ -50,6 +51,9 @@ const List<({String? type, String label, IconData icon})> _filters = [
 
 class FeedScreenState extends State<FeedScreen> {
   static const int _pageSize = 10;
+
+  /// Después de cuántas publicaciones van las personas sugeridas.
+  static const int _suggestionsAfter = 2;
   static const String _hiddenKey = 'feed_publicaciones_ocultas';
 
   final TextEditingController _searchController = TextEditingController();
@@ -70,6 +74,12 @@ class FeedScreenState extends State<FeedScreen> {
   String? _type;
   String _searchQuery = '';
   int _unreadNotifications = 0;
+
+  /// Cambia al refrescar, para volver a pedir las sugerencias.
+  int _suggestionsVersion = 0;
+
+  /// Solo en el inicio general, no al filtrar ni al buscar.
+  bool get _showSuggestions => _type == null && _searchQuery.isEmpty;
 
   /// La búsqueda la hace el servidor (en todas las publicaciones, no solo
   /// en las ya cargadas); aquí solo se quitan las ocultas.
@@ -103,6 +113,7 @@ class FeedScreenState extends State<FeedScreen> {
 
   /// Lo llama el Home al tocar la pestaña de inicio.
   Future<void> refreshFeed() async {
+    setState(() => _suggestionsVersion++);
     await Future.wait([_loadFirstPage(), _loadUnreadNotifications()]);
   }
 
@@ -283,6 +294,15 @@ class FeedScreenState extends State<FeedScreen> {
     final palette = AuthPalette.of(context);
     final bottomSpace = ResponsiveHelper.appBottomNavSpace(context);
     final posts = _visiblePosts;
+    final suggestions = PeopleSuggestions(
+      key: ValueKey('sugerencias-$_suggestionsVersion'),
+    );
+    final suggestionsAt =
+        !_showSuggestions
+            ? -1
+            : posts.length < _suggestionsAfter
+            ? posts.length
+            : _suggestionsAfter;
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -315,7 +335,8 @@ class FeedScreenState extends State<FeedScreen> {
                     onAction: () => _loadFirstPage(showSkeleton: true),
                   ),
                 )
-              else if (posts.isEmpty)
+              else if (posts.isEmpty) ...[
+                if (_showSuggestions) SliverToBoxAdapter(child: suggestions),
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child:
@@ -335,11 +356,16 @@ class FeedScreenState extends State<FeedScreen> {
                                 'Cuando tus contactos o empresas publiquen, '
                                 'lo verás aquí.',
                           ),
-                )
-              else
+                ),
+              ] else
                 SliverList.builder(
-                  itemCount: posts.length,
-                  itemBuilder: (context, index) {
+                  itemCount: posts.length + (suggestionsAt >= 0 ? 1 : 0),
+                  itemBuilder: (context, position) {
+                    if (position == suggestionsAt) return suggestions;
+                    final index =
+                        suggestionsAt >= 0 && position > suggestionsAt
+                            ? position - 1
+                            : position;
                     final post = posts[index];
 
                     return PublicationCard(
