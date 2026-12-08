@@ -1,7 +1,7 @@
 name: connect_do
 description:  "Red social profesional orientada a conectar estudiantes universitarios con oportunidades, empresas y otros usuarios."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.7.2
@@ -37,6 +37,8 @@ dependencies:
   emoji_picker_flutter: ^4.5.4
   huawei_account: ^6.14.0+300
   google_api_availability: ^5.1.0
+  package_info_plus: 9.0.1
+  crypto: ^3.0.8
   
   
 

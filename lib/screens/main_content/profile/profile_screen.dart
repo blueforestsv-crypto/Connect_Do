@@ -25,6 +25,8 @@ import 'package:connect_do/services/theme_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
+import 'package:connect_do/services/update_service.dart';
+import 'package:connect_do/widgets/common/update_sheet.dart';
 import 'package:connect_do/widgets/publication_card.dart';
 
 import 'package:connect_do/utils/connect_it.dart';
@@ -535,6 +537,26 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   );
                 },
               ),
+              if (UpdateService.isSupported)
+                FutureBuilder(
+                  future: UpdateService.current,
+                  builder:
+                      (context, snapshot) => _SettingsTile(
+                        icon: PhosphorIconsRegular.arrowsClockwise,
+                        title: 'Buscar actualizaciones',
+                        subtitle:
+                            snapshot.hasData
+                                ? 'Versión ${snapshot.data!.version}'
+                                : null,
+                        onTap: () {
+                          // El aviso se muestra sobre la pantalla, no sobre
+                          // esta hoja.
+                          final navigator = Navigator.of(context);
+                          navigator.pop();
+                          checkForUpdates(navigator.context);
+                        },
+                      ),
+                ),
               if (_isAdmin)
                 _SettingsTile(
                   icon: PhosphorIconsRegular.shieldCheck,

@@ -13,6 +13,7 @@ import 'package:connect_do/screens/profile_setup/complete_profile_screen.dart';
 import 'package:connect_do/screens/settings/account_type_screen.dart';
 import 'package:connect_do/services/chat_service.dart';
 import 'package:connect_do/services/user_service.dart';
+import 'package:connect_do/widgets/common/update_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -63,6 +64,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     PushService.received.addListener(_loadUnreadChatCount);
     _startUnreadTimer();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) offerUpdate(context);
+    });
   }
 
   void _startUnreadTimer() {
