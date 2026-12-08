@@ -431,6 +431,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   ),
                 ),
               ],
+              if (isCompany && _profile!['response_rate'] != null) ...[
+                const SizedBox(height: 10),
+                StatusPill(
+                  label:
+                      'Responde a tiempo el ${_profile!['response_rate']}% '
+                      'de las veces',
+                  color:
+                      (_profile!['response_rate'] as num) >= 70
+                          ? Brand.success
+                          : palette.muted,
+                  icon: PhosphorIconsBold.clock,
+                ),
+              ],
               if (!isCompany && _text('career').isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(

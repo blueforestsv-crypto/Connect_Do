@@ -28,7 +28,7 @@ class CompleteProfileScreen extends StatefulWidget {
 }
 
 class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
-  static const int _maxSkills = 5;
+  static const int _maxSkills = 10;
 
   final _descriptionController = TextEditingController();
   final _portfolioController = TextEditingController();

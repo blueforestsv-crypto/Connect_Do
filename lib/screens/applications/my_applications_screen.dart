@@ -9,6 +9,7 @@ import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/common/brand_bits.dart';
+import 'package:connect_do/widgets/feed/offer_extras.dart';
 import 'package:connect_do/widgets/feed/user_avatar.dart';
 
 /// Las oportunidades a las que me postulé y en qué van.
@@ -240,6 +241,13 @@ class _MyApplicationCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           ApplicationProgress(status: application.status),
+          if (application.respondBy != null) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ResponseDeadline(application: application),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: [

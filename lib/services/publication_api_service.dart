@@ -143,6 +143,8 @@ class PublicationApiService {
     String? modality,
     List<Map<String, dynamic>> mediaItems = const [],
     List<String> mentions = const [],
+    List<String> skills = const [],
+    int? responseDays,
   }) async {
     final body = <String, dynamic>{
       if (mentions.isNotEmpty) 'mentions': mentions,
@@ -154,6 +156,8 @@ class PublicationApiService {
         'location': location.trim(),
       if (modality != null) 'modality': modality,
       'media_items': mediaItems,
+      if (skills.isNotEmpty) 'skills': skills,
+      if (responseDays != null) 'response_days': responseDays,
     };
 
     final response = await http.post(
@@ -356,6 +360,9 @@ class PublicationApiService {
     String? title,
     String? description,
     String? visibility,
+
+    /// Solo ofertas: null no las cambia.
+    ({List<String> skills, int? responseDays})? offer,
   }) async {
     final response = await http.patch(
       ApiConfig.uri('/publications/$publicationId'),
@@ -364,6 +371,10 @@ class PublicationApiService {
         if (title != null) 'title': title,
         if (description != null) 'description': description,
         if (visibility != null) 'visibility': visibility,
+        if (offer != null) ...{
+          'skills': offer.skills,
+          'response_days': offer.responseDays,
+        },
       }),
     );
     _ensureOk(response, 'No se pudo guardar la publicación.');

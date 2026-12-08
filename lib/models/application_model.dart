@@ -21,6 +21,16 @@ class ApplicationModel {
   /// Datos del perfil al momento de postularse.
   final Map<String, dynamic> snapshot;
 
+  /// Hasta cuándo prometió responder la empresa y cuándo lo hizo.
+  final DateTime? respondBy;
+  DateTime? respondedAt;
+
+  /// Compatibilidad de la persona con lo que pide la oferta.
+  final int? matchPercent;
+
+  /// Estados que cuentan como respuesta ("Vista" no).
+  static const answers = {'contacted', 'interview', 'selected', 'rejected'};
+
   ApplicationModel({
     required this.id,
     required this.publicationId,
@@ -38,6 +48,9 @@ class ApplicationModel {
     required this.studentPhoto,
     required this.companyName,
     required this.snapshot,
+    this.respondBy,
+    this.respondedAt,
+    this.matchPercent,
   });
 
   bool get hasCv => (snapshot['cv_url']?.toString() ?? '').isNotEmpty;
@@ -77,6 +90,9 @@ class ApplicationModel {
           '',
       companyName: name(company),
       snapshot: snapshot,
+      respondBy: _dateOrNull(json['respond_by']),
+      respondedAt: _dateOrNull(json['responded_at']),
+      matchPercent: (json['match_percent'] as num?)?.toInt(),
     );
   }
 
@@ -88,8 +104,10 @@ class ApplicationModel {
     return text.isEmpty || text == 'null' ? null : text;
   }
 
-  static DateTime _date(dynamic value) =>
-      DateTime.tryParse(value?.toString() ?? '')?.toLocal() ?? DateTime.now();
+  static DateTime? _dateOrNull(dynamic value) =>
+      DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+
+  static DateTime _date(dynamic value) => _dateOrNull(value) ?? DateTime.now();
 }
 
 /// Etiqueta y orden de cada estado, en el idioma de la app.

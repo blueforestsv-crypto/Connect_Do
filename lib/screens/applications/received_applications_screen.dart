@@ -8,6 +8,7 @@ import 'package:connect_do/services/application_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
 import 'package:connect_do/widgets/common/brand_bits.dart';
+import 'package:connect_do/widgets/feed/offer_extras.dart';
 import 'package:connect_do/widgets/feed/user_avatar.dart';
 
 /// Quién se postuló a mis oportunidades.
@@ -252,6 +253,23 @@ class _ReceivedCard extends StatelessWidget {
               ),
             ],
           ),
+          if (application.respondBy != null ||
+              application.matchPercent != null) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (application.matchPercent != null)
+                  StatusPill(
+                    label: '${application.matchPercent}% compatible',
+                    color: Brand.blue,
+                    icon: PhosphorIconsBold.lightning,
+                  ),
+                ResponseDeadline(application: application, forCompany: true),
+              ],
+            ),
+          ],
         ],
       ),
     );

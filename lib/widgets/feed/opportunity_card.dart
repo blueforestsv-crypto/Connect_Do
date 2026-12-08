@@ -11,6 +11,7 @@ import 'package:connect_do/widgets/feed/publication_actions.dart';
 import 'package:connect_do/widgets/feed/publication_header.dart';
 import 'package:connect_do/widgets/feed/publication_media.dart';
 import 'package:connect_do/widgets/feed/feed_card_shell.dart';
+import 'package:connect_do/widgets/feed/offer_extras.dart';
 
 /// Ícono y color de cada tipo de oportunidad.
 (IconData, Color) opportunityStyle(String type) {
@@ -151,7 +152,9 @@ class _OpportunityCardState extends State<OpportunityCard> {
               ),
             ),
           ],
-          if (post.hasLocation || post.hasModality) ...[
+          if (post.hasLocation ||
+              post.hasModality ||
+              post.responseDays != null) ...[
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -166,6 +169,11 @@ class _OpportunityCardState extends State<OpportunityCard> {
                   _InfoChip(
                     icon: PhosphorIconsRegular.laptop,
                     label: post.modalityLabel,
+                  ),
+                if (post.responseDays != null)
+                  _InfoChip(
+                    icon: PhosphorIconsRegular.clockCountdown,
+                    label: 'Responde en ${post.responseDays} días',
                   ),
               ],
             ),
@@ -192,6 +200,21 @@ class _OpportunityCardState extends State<OpportunityCard> {
           if (post.hasAnyMedia) ...[
             const SizedBox(height: 14),
             PublicationMedia(post: post),
+          ],
+          if (post.match != null && !post.isMine && !post.isClosed) ...[
+            const SizedBox(height: 14),
+            OfferMatch(match: post.match!),
+          ] else if (post.skills.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text(
+              'Buscan: ${post.skills.join(', ')}',
+              style: TextStyle(
+                fontFamily: Brand.displayFont,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: palette.label,
+              ),
+            ),
           ],
           // No tiene sentido postularse a una oportunidad propia.
           if (!post.isMine) ...[

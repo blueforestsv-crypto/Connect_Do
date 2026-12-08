@@ -6,6 +6,7 @@ import 'package:connect_do/services/publication_api_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/common/brand_bits.dart';
+import 'package:connect_do/widgets/feed/offer_extras.dart';
 
 /// Editar el texto, el título o quién ve mi publicación. Devuelve la
 /// publicación actualizada.
@@ -34,6 +35,9 @@ class _EditPublicationScreenState extends State<EditPublicationScreen> {
           ? widget.post.visibility
           : 'contacts';
   bool _saving = false;
+  late List<String> _skills = widget.post.skills;
+  late int? _responseDays = widget.post.responseDays;
+  final _offerKey = GlobalKey<OfferFieldsState>();
 
   bool get _hasTitle => widget.post.type != 'general';
 
@@ -66,6 +70,13 @@ class _EditPublicationScreenState extends State<EditPublicationScreen> {
                     : '${description.substring(0, 57)}…'),
         description: description,
         visibility: _visibility,
+        offer:
+            widget.post.isOpportunity
+                ? (
+                  skills: _offerKey.currentState?.withPending() ?? _skills,
+                  responseDays: _responseDays,
+                )
+                : null,
       );
       if (!mounted) return;
       showAuthMessage(
@@ -112,6 +123,17 @@ class _EditPublicationScreenState extends State<EditPublicationScreen> {
             textInputAction: TextInputAction.newline,
             enabled: !_saving,
           ),
+          if (widget.post.isOpportunity) ...[
+            const SizedBox(height: 14),
+            OfferFields(
+              key: _offerKey,
+              skills: _skills,
+              responseDays: _responseDays,
+              enabled: !_saving,
+              onSkills: (value) => setState(() => _skills = value),
+              onResponseDays: (value) => setState(() => _responseDays = value),
+            ),
+          ],
           const SizedBox(height: 14),
           const AuthFieldLabel('Quién la ve'),
           Wrap(

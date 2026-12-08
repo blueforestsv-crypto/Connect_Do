@@ -223,7 +223,8 @@ class _ProfileTechnicalTabState extends State<ProfileTechnicalTab> {
           child:
               skills.isEmpty
                   ? _EmptyHint(
-                    text: 'Agrega hasta 5 habilidades.',
+                    text:
+                        'Agrega tus habilidades: te diremos qué ofertas van contigo.',
                     onTap: widget.onEditProfile,
                   )
                   : Wrap(

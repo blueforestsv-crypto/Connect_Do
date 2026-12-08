@@ -47,7 +47,8 @@ class _ApplicationDetailScreenState extends State<ApplicationDetailScreen> {
     });
 
     try {
-      await ApplicationService.updateStatus(_app.id, status);
+      final updated = await ApplicationService.updateStatus(_app.id, status);
+      _app.respondedAt = updated.respondedAt;
       if (!mounted || silent) return;
       showAuthMessage(context, switch (status) {
         'interview' => 'Le avisamos que quieres entrevistarle',
@@ -180,7 +181,10 @@ class _ApplicationDetailScreenState extends State<ApplicationDetailScreen> {
     try {
       await ApplicationService.contactStudent(_app.id, message);
       if (!mounted) return;
-      setState(() => _app.status = 'contacted');
+      setState(() {
+        _app.status = 'contacted';
+        _app.respondedAt ??= DateTime.now();
+      });
       showAuthMessage(
         context,
         'Mensaje enviado',

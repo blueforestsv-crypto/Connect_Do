@@ -136,13 +136,16 @@ class StatusPill extends StatelessWidget {
             Icon(icon, size: 13, color: color),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: Brand.displayFont,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: color,
+          // Con letra grande pasa a otra línea en vez de cortarse.
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: Brand.displayFont,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
           ),
         ],

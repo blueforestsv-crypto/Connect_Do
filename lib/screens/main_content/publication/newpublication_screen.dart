@@ -13,6 +13,7 @@ import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/auth/auth_layout.dart';
+import 'package:connect_do/widgets/feed/offer_extras.dart';
 import 'package:connect_do/widgets/feed/opportunity_card.dart';
 import 'package:connect_do/widgets/feed/user_avatar.dart';
 
@@ -86,6 +87,9 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
   late String _type = widget.initialType;
   String _visibility = 'contacts';
   String? _modality;
+  List<String> _skills = [];
+  int? _responseDays;
+  final _offerKey = GlobalKey<OfferFieldsState>();
   final List<_PickedMedia> _images = [];
 
   bool _isPublishing = false;
@@ -375,6 +379,11 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
         modality: _isOpportunity ? _modality : null,
         mediaItems: mediaItems,
         mentions: _mentions.idsIn(description),
+        skills:
+            _isOpportunity
+                ? _offerKey.currentState?.withPending() ?? _skills
+                : const [],
+        responseDays: _isOpportunity ? _responseDays : null,
       );
 
       if (!mounted) return;
@@ -399,6 +408,8 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
     setState(() {
       _type = widget.initialType;
       _modality = null;
+      _skills = [];
+      _responseDays = null;
       _images.clear();
       _isPublishing = false;
       _uploadLabel = null;
@@ -665,6 +676,18 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                                 ),
                           ),
                       ],
+                    ),
+                  ],
+                  if (_isOpportunity) ...[
+                    const SizedBox(height: 16),
+                    OfferFields(
+                      key: _offerKey,
+                      skills: _skills,
+                      responseDays: _responseDays,
+                      enabled: !_isPublishing,
+                      onSkills: (value) => setState(() => _skills = value),
+                      onResponseDays:
+                          (value) => setState(() => _responseDays = value),
                     ),
                   ],
                   const SizedBox(height: 20),

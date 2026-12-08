@@ -74,6 +74,28 @@ class PublicationMediaItem {
   }
 }
 
+/// Qué tanto cumplo lo que pide una oferta.
+class SkillMatch {
+  final int percent;
+  final List<String> matched;
+  final List<String> missing;
+
+  const SkillMatch({
+    required this.percent,
+    required this.matched,
+    required this.missing,
+  });
+
+  static SkillMatch? fromJson(dynamic json) {
+    if (json is! Map) return null;
+    return SkillMatch(
+      percent: ((json['percent'] as num?)?.toInt() ?? 0).clamp(0, 100),
+      matched: PublicationModel._strings(json['matched']),
+      missing: PublicationModel._strings(json['missing']),
+    );
+  }
+}
+
 class PublicationModel {
   final String id;
 
@@ -120,6 +142,12 @@ class PublicationModel {
   /// Oferta cerrada: ya no recibe postulaciones.
   final bool isClosed;
 
+  /// Ofertas: habilidades que piden, días en que prometen responder y mi
+  /// compatibilidad.
+  final List<String> skills;
+  final int? responseDays;
+  final SkillMatch? match;
+
   PublicationModel({
     required this.id,
     required this.userName,
@@ -145,6 +173,9 @@ class PublicationModel {
     this.authorIsCompany = false,
     this.authorVerified = false,
     this.isClosed = false,
+    this.skills = const [],
+    this.responseDays,
+    this.match,
     this.mentions = const [],
   });
 
@@ -179,6 +210,9 @@ class PublicationModel {
       authorIsCompany: authorIsCompany,
       authorVerified: authorVerified,
       isClosed: isClosed,
+      skills: skills,
+      responseDays: responseDays,
+      match: match,
       mentions: mentions,
     );
   }
@@ -382,6 +416,9 @@ class PublicationModel {
       savedByMe: json['saved_by_me'] == true,
       isMine: json['is_mine'] == true,
       isClosed: json['is_closed'] == true,
+      skills: _strings(json['skills']),
+      responseDays: (json['response_days'] as num?)?.toInt(),
+      match: SkillMatch.fromJson(json['match']),
       authorIsCompany:
           json['author'] is Map &&
           (json['author'] as Map)['account_type'] == 'company',
@@ -421,6 +458,9 @@ class PublicationModel {
         })
         .toList();
   }
+
+  static List<String> _strings(dynamic value) =>
+      value is List ? [for (final item in value) item.toString()] : const [];
 
   static String? _parseNullableString(dynamic value) {
     if (value == null) return null;
