@@ -22,6 +22,8 @@ import 'package:connect_do/widgets/feed/offer_extras.dart';
       return (PhosphorIconsRegular.student, const Color(0xFF8B5CF6));
     case 'social_service':
       return (PhosphorIconsRegular.handHeart, Brand.green);
+    case 'challenge':
+      return (PhosphorIconsRegular.trophy, const Color(0xFFD97706));
     case 'freelance':
       return (PhosphorIconsRegular.laptop, const Color(0xFFF59E0B));
     default:

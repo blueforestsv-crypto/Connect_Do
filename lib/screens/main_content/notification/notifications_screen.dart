@@ -11,6 +11,7 @@ import 'package:connect_do/screens/main_content/chats/individual_chat_screen.dar
 import 'package:connect_do/screens/main_content/contacts/contacts_screen.dart';
 import 'package:connect_do/screens/main_content/home/publication_detail_screen.dart';
 import 'package:connect_do/services/notification_service.dart';
+import 'package:connect_do/screens/challenges/challenge_screen.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
@@ -93,6 +94,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       'comment_reply' ||
       'comment_like' when notification.publicationId != null =>
         PublicationDetailScreen(publicationId: notification.publicationId!),
+      'challenge' when notification.publicationId != null => ChallengeScreen(
+        challengeId: notification.publicationId!,
+      ),
       'contact_request' => const ContactsScreen(initialTabIndex: 3),
       'contact_accepted' => const ContactsScreen(initialTabIndex: 2),
       'message' || 'application_contact' when notification.actorId.isNotEmpty =>
@@ -257,6 +261,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       PhosphorIconsFill.paperPlaneTilt,
       const Color(0xFFF59E0B),
     ),
+    'challenge' => (PhosphorIconsFill.trophy, const Color(0xFFD97706)),
     'publication' => (PhosphorIconsFill.newspaper, Brand.blue),
     _ => (PhosphorIconsFill.bellSimple, const Color(0xFF64748B)),
   };

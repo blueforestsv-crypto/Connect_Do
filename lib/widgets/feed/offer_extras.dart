@@ -12,7 +12,10 @@ import 'package:connect_do/widgets/common/brand_bits.dart';
 class OfferMatch extends StatelessWidget {
   final SkillMatch match;
 
-  const OfferMatch({super.key, required this.match});
+  /// "esta oferta" o "este reto".
+  final String what;
+
+  const OfferMatch({super.key, required this.match, this.what = 'esta oferta'});
 
   @override
   Widget build(BuildContext context) {
@@ -72,8 +75,8 @@ class OfferMatch extends StatelessWidget {
                   complete
                       ? 'Cumples todo lo que piden'
                       : match.matched.isEmpty
-                      ? 'Aún no coincides con esta oferta'
-                      : 'Vas ${match.percent}% con esta oferta',
+                      ? 'Aún no coincides con $what'
+                      : 'Vas ${match.percent}% con $what',
                   style: TextStyle(
                     fontFamily: Brand.displayFont,
                     fontSize: 14,
@@ -173,14 +176,16 @@ class OfferFields extends StatefulWidget {
   final int? responseDays;
   final bool enabled;
   final ValueChanged<List<String>> onSkills;
-  final ValueChanged<int?> onResponseDays;
+
+  /// null: no se pregunta (los retos tienen su propio plazo).
+  final ValueChanged<int?>? onResponseDays;
 
   const OfferFields({
     super.key,
     required this.skills,
-    required this.responseDays,
+    this.responseDays,
     required this.onSkills,
-    required this.onResponseDays,
+    this.onResponseDays,
     this.enabled = true,
   });
 
@@ -313,27 +318,29 @@ class OfferFieldsState extends State<OfferFields>
               ],
             ),
           ),
-        hint('Cada estudiante verá qué tanto coincide con la oferta.'),
-        const SizedBox(height: 16),
-        const AuthFieldLabel('¿En cuánto respondes? (opcional)'),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final days in const [3, 7, 14])
-              ChoiceChip(
-                label: Text('$days días'),
-                selected: widget.responseDays == days,
-                onSelected:
-                    widget.enabled
-                        ? (on) => widget.onResponseDays(on ? days : null)
-                        : null,
-              ),
-          ],
-        ),
-        hint(
-          'Se muestra en la oferta. Responder es contactar, entrevistar, '
-          'seleccionar o descartar a cada postulante.',
-        ),
+        hint('Cada estudiante verá qué tanto coincide.'),
+        if (widget.onResponseDays != null) ...[
+          const SizedBox(height: 16),
+          const AuthFieldLabel('¿En cuánto respondes? (opcional)'),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final days in const [3, 7, 14])
+                ChoiceChip(
+                  label: Text('$days días'),
+                  selected: widget.responseDays == days,
+                  onSelected:
+                      widget.enabled
+                          ? (on) => widget.onResponseDays!(on ? days : null)
+                          : null,
+                ),
+            ],
+          ),
+          hint(
+            'Se muestra en la oferta. Responder es contactar, entrevistar, '
+            'seleccionar o descartar a cada postulante.',
+          ),
+        ],
       ],
     );
   }

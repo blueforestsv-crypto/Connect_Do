@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:connect_do/screens/challenges/challenge_screen.dart';
+
 import 'package:connect_do/screens/main_content/chats/individual_chat_screen.dart';
 import 'package:connect_do/core/api/api_config.dart';
 import 'package:connect_do/core/firebase/firebase_config.dart';
@@ -183,6 +185,9 @@ class PushService {
       'comment_reply' ||
       'comment_like' when publicationId.isNotEmpty => PublicationDetailScreen(
         publicationId: publicationId,
+      ),
+      'challenge' when publicationId.isNotEmpty => ChallengeScreen(
+        challengeId: publicationId,
       ),
       // Abre directo la conversación con quien escribió.
       'message' when (data['related_user_id']?.toString() ?? '').isNotEmpty =>

@@ -145,6 +145,8 @@ class PublicationApiService {
     List<String> mentions = const [],
     List<String> skills = const [],
     int? responseDays,
+    int? challengeDays,
+    String? prize,
   }) async {
     final body = <String, dynamic>{
       if (mentions.isNotEmpty) 'mentions': mentions,
@@ -158,6 +160,8 @@ class PublicationApiService {
       'media_items': mediaItems,
       if (skills.isNotEmpty) 'skills': skills,
       if (responseDays != null) 'response_days': responseDays,
+      if (challengeDays != null) 'challenge_days': challengeDays,
+      if (prize != null && prize.isNotEmpty) 'prize': prize,
     };
 
     final response = await http.post(

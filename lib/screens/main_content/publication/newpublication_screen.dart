@@ -38,6 +38,7 @@ const _types = [
   (value: 'general', label: 'Publicación'),
   (value: 'job', label: 'Empleo'),
   (value: 'internship', label: 'Pasantía'),
+  (value: 'challenge', label: 'Reto'),
   (value: 'social_service', label: 'Servicio social'),
   (value: 'freelance', label: 'Freelance'),
   (value: 'announcement', label: 'Convocatoria'),
@@ -105,7 +106,11 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
 
   /// Solo las empresas publican empleos y pasantías.
   bool _isCompany = false;
-  static const _companyOnly = {'job', 'internship'};
+  static const _companyOnly = {'job', 'internship', 'challenge'};
+
+  bool get _isChallenge => _type == 'challenge';
+  int _challengeDays = 14;
+  final _prizeController = TextEditingController();
 
   bool get _isOpportunity => const {
     'job',
@@ -130,6 +135,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
     _titleController.dispose();
     _descriptionController.dispose();
     _locationController.dispose();
+    _prizeController.dispose();
     super.dispose();
   }
 
@@ -374,15 +380,18 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
         type: _type,
         title: title,
         description: description,
-        visibility: _visibility,
-        location: _needsTitle ? _locationController.text : null,
+        visibility: _isChallenge ? 'public' : _visibility,
+        location:
+            _needsTitle && !_isChallenge ? _locationController.text : null,
         modality: _isOpportunity ? _modality : null,
         mediaItems: mediaItems,
         mentions: _mentions.idsIn(description),
         skills:
-            _isOpportunity
+            _isOpportunity || _isChallenge
                 ? _offerKey.currentState?.withPending() ?? _skills
                 : const [],
+        challengeDays: _isChallenge ? _challengeDays : null,
+        prize: _isChallenge ? _prizeController.text.trim() : null,
         responseDays: _isOpportunity ? _responseDays : null,
       );
 
@@ -405,6 +414,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
     _descriptionController.clear();
     _mentions.clear();
     _locationController.clear();
+    _prizeController.clear();
     setState(() {
       _type = widget.initialType;
       _modality = null;
@@ -616,7 +626,9 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                       controller: _titleController,
                       label: 'Título',
                       hint:
-                          _isOpportunity
+                          _isChallenge
+                              ? 'Ej. Diseña el logo de nuestra bebida'
+                              : _isOpportunity
                               ? 'Ej. Pasantía en Desarrollo Móvil'
                               : 'Ej. Convocatoria Hackatón 2026',
                       icon: PhosphorIconsRegular.textT,
@@ -627,9 +639,16 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                   ],
                   AuthTextField(
                     controller: _descriptionController,
-                    label: _isOpportunity ? 'Detalles y requisitos' : 'Texto',
+                    label:
+                        _isChallenge
+                            ? '¿En qué consiste?'
+                            : _isOpportunity
+                            ? 'Detalles y requisitos'
+                            : 'Texto',
                     hint:
-                        _isOpportunity
+                        _isChallenge
+                            ? 'Qué deben hacer, qué entregar y cómo elegirás…'
+                            : _isOpportunity
                             ? 'Qué harán, requisitos, horario, cómo aplicar…'
                             : '¿Qué quieres compartir con tu red?',
                     icon: PhosphorIconsRegular.textAlignLeft,
@@ -645,7 +664,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                     controller: _descriptionController,
                     tracker: _mentions,
                   ),
-                  if (_needsTitle) ...[
+                  if (_needsTitle && !_isChallenge) ...[
                     const SizedBox(height: 16),
                     AuthTextField(
                       controller: _locationController,
@@ -678,7 +697,32 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                       ],
                     ),
                   ],
-                  if (_isOpportunity) ...[
+                  if (_isChallenge) ...[
+                    const SizedBox(height: 16),
+                    const AuthFieldLabel('¿Cuánto tiempo tienen?'),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final days in const [7, 14, 21, 30])
+                          _ChoiceChip(
+                            label: '$days días',
+                            selected: _challengeDays == days,
+                            onTap: () => setState(() => _challengeDays = days),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    AuthTextField(
+                      controller: _prizeController,
+                      label: 'Premio (opcional)',
+                      hint: 'Ej. \$50, una entrevista, un curso',
+                      icon: PhosphorIconsRegular.gift,
+                      maxLength: 120,
+                      enabled: !_isPublishing,
+                    ),
+                  ],
+                  if (_isOpportunity || _isChallenge) ...[
                     const SizedBox(height: 16),
                     OfferFields(
                       key: _offerKey,
@@ -687,7 +731,10 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                       enabled: !_isPublishing,
                       onSkills: (value) => setState(() => _skills = value),
                       onResponseDays:
-                          (value) => setState(() => _responseDays = value),
+                          _isChallenge
+                              ? null
+                              : (value) =>
+                                  setState(() => _responseDays = value),
                     ),
                   ],
                   const SizedBox(height: 20),
@@ -744,8 +791,8 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                               !_isCompany) {
                             showAuthMessage(
                               context,
-                              'Solo las cuentas de empresa publican empleos y '
-                              'pasantías. Cámbiala en Configuración → Tipo de '
+                              'Solo las cuentas de empresa publican empleos, '
+                              'pasantías y retos. Cámbiala en Configuración → Tipo de '
                               'cuenta.',
                               type: AuthMessageType.info,
                             );

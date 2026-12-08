@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:connect_do/widgets/social/highlights_row.dart';
 import 'package:connect_do/services/social_service.dart';
 import 'package:connect_do/screens/people/follow_list_screen.dart';
+import 'package:connect_do/widgets/profile/badges_list.dart';
 import 'package:connect_do/widgets/profile/profile_entries_section.dart';
 import 'package:connect_do/widgets/common/verified_badge.dart';
 import 'package:connect_do/services/professional_service.dart';
@@ -95,6 +96,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   String get _name => '${_text('first_name')} ${_text('last_name')}'.trim();
+  List<dynamic> get _badges => _profile?['badges'] as List? ?? const [];
   String get _status => _text('contact_status');
 
   Future<void> _run(Future<void> Function() action, String success) async {
@@ -615,6 +617,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     )
                     : Column(children: [for (final job in _jobs) _jobRow(job)]),
           ),
+        if (_badges.isNotEmpty)
+          _Section(title: 'Insignias', child: BadgesList(badges: _badges)),
         if (!isCompany && academic.isNotEmpty)
           _Section(
             title: 'Formación',

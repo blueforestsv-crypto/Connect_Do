@@ -31,6 +31,7 @@ const List<({String? type, String label, IconData icon})> _filters = [
   (type: null, label: 'Todo', icon: PhosphorIconsRegular.squaresFour),
   // "Siguiendo" no es un tipo: muestra lo de quienes sigo.
   (type: 'following', label: 'Siguiendo', icon: PhosphorIconsRegular.userCheck),
+  (type: 'challenge', label: 'Retos', icon: PhosphorIconsRegular.trophy),
   (type: 'job', label: 'Empleos', icon: PhosphorIconsRegular.briefcase),
   (type: 'internship', label: 'Pasantías', icon: PhosphorIconsRegular.student),
   (

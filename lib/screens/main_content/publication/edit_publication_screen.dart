@@ -134,22 +134,25 @@ class _EditPublicationScreenState extends State<EditPublicationScreen> {
               onResponseDays: (value) => setState(() => _responseDays = value),
             ),
           ],
-          const SizedBox(height: 14),
-          const AuthFieldLabel('Quién la ve'),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final entry in _visibilities.entries)
-                ChoiceChip(
-                  label: Text(entry.value),
-                  selected: _visibility == entry.key,
-                  onSelected:
-                      _saving
-                          ? null
-                          : (_) => setState(() => _visibility = entry.key),
-                ),
-            ],
-          ),
+          // Un reto siempre es público.
+          if (!widget.post.isChallenge) ...[
+            const SizedBox(height: 14),
+            const AuthFieldLabel('Quién la ve'),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final entry in _visibilities.entries)
+                  ChoiceChip(
+                    label: Text(entry.value),
+                    selected: _visibility == entry.key,
+                    onSelected:
+                        _saving
+                            ? null
+                            : (_) => setState(() => _visibility = entry.key),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
           Text(
             'Las fotos y videos no se pueden cambiar; para eso, publica de nuevo.',

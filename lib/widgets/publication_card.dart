@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import 'package:connect_do/models/publication_model.dart';
+import 'package:connect_do/widgets/feed/challenge_card.dart';
 import 'package:connect_do/widgets/feed/feed_card_shell.dart';
 import 'package:connect_do/widgets/feed/opportunity_card.dart';
 import 'package:connect_do/widgets/feed/publication_actions.dart';
@@ -101,7 +102,16 @@ class _PublicationCardState extends State<PublicationCard>
           end: Offset.zero,
         ).animate(animation),
         child:
-            post.isOpportunity
+            post.isChallenge
+                ? ChallengeCard(
+                  post: post,
+                  onDelete: widget.onDelete,
+                  onHide: widget.onHide,
+                  onSavedChanged: widget.onSavedChanged,
+                  onChanged: widget.onChanged,
+                  onEdited: _onEdited,
+                )
+                : post.isOpportunity
                 ? OpportunityCard(
                   post: post,
                   onDelete: widget.onDelete,

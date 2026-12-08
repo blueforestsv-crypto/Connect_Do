@@ -96,6 +96,8 @@ class SkillMatch {
   }
 }
 
+enum ChallengeState { open, judging, finished }
+
 class PublicationModel {
   final String id;
 
@@ -148,6 +150,12 @@ class PublicationModel {
   final int? responseDays;
   final SkillMatch? match;
 
+  /// Retos de empresas.
+  final DateTime? deadlineAt;
+  final String? prize;
+  final int participantsCount;
+  final bool participating;
+
   PublicationModel({
     required this.id,
     required this.userName,
@@ -176,6 +184,10 @@ class PublicationModel {
     this.skills = const [],
     this.responseDays,
     this.match,
+    this.deadlineAt,
+    this.prize,
+    this.participantsCount = 0,
+    this.participating = false,
     this.mentions = const [],
   });
 
@@ -213,6 +225,10 @@ class PublicationModel {
       skills: skills,
       responseDays: responseDays,
       match: match,
+      deadlineAt: deadlineAt,
+      prize: prize,
+      participantsCount: participantsCount,
+      participating: participating,
       mentions: mentions,
     );
   }
@@ -237,6 +253,8 @@ class PublicationModel {
         return 'Freelance';
       case 'announcement':
         return 'Convocatoria';
+      case 'challenge':
+        return 'Reto';
       case 'general':
         return 'General';
       default:
@@ -303,6 +321,34 @@ class PublicationModel {
         type == 'internship' ||
         type == 'social_service' ||
         type == 'freelance';
+  }
+
+  bool get isChallenge => type == 'challenge';
+
+  ChallengeState get challengeState {
+    if (isClosed) return ChallengeState.finished;
+    final ended = deadlineAt != null && deadlineAt!.isBefore(DateTime.now());
+    return ended ? ChallengeState.judging : ChallengeState.open;
+  }
+
+  /// "Quedan 5 días", "En evaluación", "Terminado"
+  String get challengeTimeLabel {
+    switch (challengeState) {
+      case ChallengeState.finished:
+        return 'Terminado';
+      case ChallengeState.judging:
+        return 'En evaluación';
+      case ChallengeState.open:
+        if (deadlineAt == null) return 'Abierto';
+        final left = deadlineAt!.difference(DateTime.now());
+        if (left.inDays >= 1) {
+          return left.inDays == 1
+              ? 'Queda 1 día'
+              : 'Quedan ${left.inDays} días';
+        }
+        if (left.inHours >= 2) return 'Quedan ${left.inHours} horas';
+        return 'Termina pronto';
+    }
   }
 
   /// Solo los empleos y pasantías se cierran y reabren.
@@ -419,6 +465,10 @@ class PublicationModel {
       skills: _strings(json['skills']),
       responseDays: (json['response_days'] as num?)?.toInt(),
       match: SkillMatch.fromJson(json['match']),
+      deadlineAt: DateTime.tryParse(json['deadline_at']?.toString() ?? ''),
+      prize: _parseNullableString(json['prize']),
+      participantsCount: _parseInt(json['participants_count']),
+      participating: json['participating'] == true,
       authorIsCompany:
           json['author'] is Map &&
           (json['author'] as Map)['account_type'] == 'company',

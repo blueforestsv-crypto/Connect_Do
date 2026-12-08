@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:connect_do/widgets/profile/badges_list.dart';
 import 'package:connect_do/widgets/profile/profile_entries_section.dart';
 import 'package:connect_do/services/profile_service.dart';
 import 'package:connect_do/services/user_service.dart';
@@ -34,6 +35,7 @@ class ProfileTechnicalTab extends StatefulWidget {
 class _ProfileTechnicalTabState extends State<ProfileTechnicalTab> {
   Map<String, dynamic> _user = {};
   bool _isUploadingCv = false;
+  List<dynamic> _badges = const [];
 
   @override
   void initState() {
@@ -50,6 +52,14 @@ class _ProfileTechnicalTabState extends State<ProfileTechnicalTab> {
   Future<void> _load() async {
     final user = await UserService.getUser();
     if (mounted) setState(() => _user = user);
+    final id = user['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    try {
+      final me = await ProfileService.getPublicProfile(id);
+      if (mounted) {
+        setState(() => _badges = me['badges'] as List? ?? const []);
+      }
+    } catch (_) {}
   }
 
   String _str(String key) => _user[key]?.toString().trim() ?? '';
@@ -155,6 +165,12 @@ class _ProfileTechnicalTabState extends State<ProfileTechnicalTab> {
         ResponsiveHelper.appBottomNavSpace(context),
       ),
       children: [
+        if (_badges.isNotEmpty)
+          _Section(
+            icon: PhosphorIconsRegular.trophy,
+            title: 'Insignias',
+            child: BadgesList(badges: _badges),
+          ),
         const ProfileEntriesSection(editable: true),
         const SizedBox(height: 4),
         _Section(
