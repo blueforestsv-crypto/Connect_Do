@@ -10,6 +10,7 @@ import 'package:connect_do/services/application_service.dart';
 import 'package:connect_do/services/profile_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
+import 'package:connect_do/widgets/applications/interview_card.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/common/brand_bits.dart';
 import 'package:connect_do/widgets/feed/user_avatar.dart';
@@ -328,6 +329,10 @@ class _ApplicationDetailScreenState extends State<ApplicationDetailScreen> {
                 ),
                 const SizedBox(height: 14),
                 ApplicationProgress(status: _app.status),
+                if (_app.interview != null) ...[
+                  const SizedBox(height: 12),
+                  InterviewCard(application: _app, forCompany: true),
+                ],
                 if (_app.coverMessage != null) ...[
                   const SizedBox(height: 16),
                   Text(

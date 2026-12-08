@@ -7,6 +7,7 @@ import 'package:connect_do/screens/main_content/home/publication_detail_screen.d
 import 'package:connect_do/services/application_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
+import 'package:connect_do/widgets/applications/interview_card.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/common/brand_bits.dart';
 import 'package:connect_do/widgets/feed/offer_extras.dart';
@@ -48,6 +49,14 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  void _replace(ApplicationModel updated) {
+    if (!mounted) return;
+    setState(() {
+      final i = _items.indexWhere((a) => a.id == updated.id);
+      if (i >= 0) _items[i] = updated;
+    });
   }
 
   Future<void> _withdraw(ApplicationModel application) async {
@@ -170,6 +179,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                                     (_, i) => _MyApplicationCard(
                                       application: visible[i],
                                       onWithdraw: () => _withdraw(visible[i]),
+                                      onChanged: _replace,
                                     ),
                               ),
                     ),
@@ -183,10 +193,12 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
 class _MyApplicationCard extends StatelessWidget {
   final ApplicationModel application;
   final VoidCallback onWithdraw;
+  final ValueChanged<ApplicationModel> onChanged;
 
   const _MyApplicationCard({
     required this.application,
     required this.onWithdraw,
+    required this.onChanged,
   });
 
   @override
@@ -241,6 +253,10 @@ class _MyApplicationCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           ApplicationProgress(status: application.status),
+          if (application.interview != null) ...[
+            const SizedBox(height: 12),
+            InterviewCard(application: application, onChanged: onChanged),
+          ],
           if (application.respondBy != null) ...[
             const SizedBox(height: 12),
             Align(

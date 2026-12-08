@@ -127,6 +127,24 @@ class ApplicationService {
     _decodeOrThrow(response, 'No se pudo enviar el mensaje.');
   }
 
+  /// Elige el horario de la entrevista, o avisa que no puede ([slot] null).
+  static Future<ApplicationModel> answerInterview(
+    String applicationId, {
+    DateTime? slot,
+    String? reply,
+  }) async {
+    final response = await http.post(
+      ApiConfig.uri('/applications/$applicationId/interview/answer'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'slot': slot?.toUtc().toIso8601String(),
+        'reply': reply,
+      }),
+    );
+    final data = _decodeOrThrow(response, 'No se pudo enviar tu respuesta.');
+    return ApplicationModel.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
   static Future<void> withdraw(ApplicationModel application) async {
     final response = await http.delete(
       ApiConfig.uri('/applications/${application.id}'),

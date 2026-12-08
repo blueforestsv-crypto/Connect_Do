@@ -1,3 +1,5 @@
+import 'package:connect_do/models/interview_model.dart';
+
 /// Una postulación a una oportunidad (vista del estudiante o de la empresa).
 class ApplicationModel {
   final String id;
@@ -28,6 +30,8 @@ class ApplicationModel {
   /// Compatibilidad de la persona con lo que pide la oferta.
   final int? matchPercent;
 
+  final InterviewModel? interview;
+
   /// Estados que cuentan como respuesta ("Vista" no).
   static const answers = {'contacted', 'interview', 'selected', 'rejected'};
 
@@ -51,6 +55,7 @@ class ApplicationModel {
     this.respondBy,
     this.respondedAt,
     this.matchPercent,
+    this.interview,
   });
 
   bool get hasCv => (snapshot['cv_url']?.toString() ?? '').isNotEmpty;
@@ -93,6 +98,7 @@ class ApplicationModel {
       respondBy: _dateOrNull(json['respond_by']),
       respondedAt: _dateOrNull(json['responded_at']),
       matchPercent: (json['match_percent'] as num?)?.toInt(),
+      interview: InterviewModel.fromJson(json['interview']),
     );
   }
 
