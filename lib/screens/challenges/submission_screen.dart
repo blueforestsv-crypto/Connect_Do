@@ -188,7 +188,8 @@ class _SubmissionScreenState extends State<SubmissionScreen> {
             const SizedBox(height: 16),
             Text(
               'Tu trabajo es tuyo: solo lo verá la empresa y no puede usarlo '
-              'sin tu permiso. Si ganas, se mostrará en el reto.',
+              'sin tu permiso. Podrá escribirte y, si ganas, tu trabajo se mostrará '
+              'en el reto.',
               style: TextStyle(
                 fontFamily: Brand.displayFont,
                 fontSize: 12.5,
