@@ -17,6 +17,7 @@ import 'package:connect_do/widgets/feed/people_suggestions.dart';
 import 'package:connect_do/widgets/feed/verify_email_banner.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/publication_card.dart';
+import 'package:connect_do/widgets/songs/songs_row.dart';
 
 class FeedScreen extends StatefulWidget {
   final ScrollController scrollController;
@@ -75,11 +76,11 @@ class FeedScreenState extends State<FeedScreen> {
   String _searchQuery = '';
   int _unreadNotifications = 0;
 
-  /// Cambia al refrescar, para volver a pedir las sugerencias.
-  int _suggestionsVersion = 0;
+  /// Cambia al refrescar, para volver a pedir canciones y sugerencias.
+  int _refreshCount = 0;
 
   /// Solo en el inicio general, no al filtrar ni al buscar.
-  bool get _showSuggestions => _type == null && _searchQuery.isEmpty;
+  bool get _isGeneral => _type == null && _searchQuery.isEmpty;
 
   /// La búsqueda la hace el servidor (en todas las publicaciones, no solo
   /// en las ya cargadas); aquí solo se quitan las ocultas.
@@ -113,7 +114,7 @@ class FeedScreenState extends State<FeedScreen> {
 
   /// Lo llama el Home al tocar la pestaña de inicio.
   Future<void> refreshFeed() async {
-    setState(() => _suggestionsVersion++);
+    setState(() => _refreshCount++);
     await Future.wait([_loadFirstPage(), _loadUnreadNotifications()]);
   }
 
@@ -295,10 +296,10 @@ class FeedScreenState extends State<FeedScreen> {
     final bottomSpace = ResponsiveHelper.appBottomNavSpace(context);
     final posts = _visiblePosts;
     final suggestions = PeopleSuggestions(
-      key: ValueKey('sugerencias-$_suggestionsVersion'),
+      key: ValueKey('sugerencias-$_refreshCount'),
     );
     final suggestionsAt =
-        !_showSuggestions
+        !_isGeneral
             ? -1
             : posts.length < _suggestionsAfter
             ? posts.length
@@ -319,6 +320,8 @@ class FeedScreenState extends State<FeedScreen> {
             slivers: [
               _buildAppBar(palette),
               const SliverToBoxAdapter(child: VerifyEmailBanner()),
+              if (_isGeneral)
+                SliverToBoxAdapter(child: SongsRow(refreshKey: _refreshCount)),
               if (_isLoading)
                 SliverList.builder(
                   itemCount: 3,
@@ -336,7 +339,7 @@ class FeedScreenState extends State<FeedScreen> {
                   ),
                 )
               else if (posts.isEmpty) ...[
-                if (_showSuggestions) SliverToBoxAdapter(child: suggestions),
+                if (_isGeneral) SliverToBoxAdapter(child: suggestions),
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child:

@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import 'package:connect_do/widgets/social/highlights_row.dart';
+import 'package:connect_do/services/song_service.dart';
+import 'package:connect_do/widgets/songs/profile_song.dart';
 import 'package:connect_do/screens/people/follow_list_screen.dart';
 import 'package:connect_do/screens/people/profile_views_screen.dart';
 import 'package:connect_do/screens/jobs/jobs_screen.dart';
@@ -44,6 +46,7 @@ class _ProfileHeaderState extends State<ProfileHeader> {
   Map<String, dynamic> _user = {};
   bool _isUploadingPhoto = false;
   int? _followers;
+  DailySong? _song;
   int? _following;
 
   /// Cuántos de los que sigo son empresas (null: el servidor no lo dice).
@@ -76,6 +79,7 @@ class _ProfileHeaderState extends State<ProfileHeader> {
       if (!mounted) return;
       setState(() {
         _followers = (me['followers_count'] as num?)?.toInt();
+        _song = DailySong.fromJson(me['song']);
         _following = (me['following_count'] as num?)?.toInt();
         _followingCompanies =
             (me['following_companies_count'] as num?)?.toInt();
@@ -337,6 +341,10 @@ class _ProfileHeaderState extends State<ProfileHeader> {
                         ),
                     ],
                   ),
+                ],
+                if (_song case final song?) ...[
+                  const SizedBox(height: 14),
+                  ProfileSong(song: song, onClosed: _load),
                 ],
                 if (_str('id').isNotEmpty)
                   Padding(

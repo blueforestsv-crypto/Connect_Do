@@ -109,7 +109,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       'message' => const ChatListScreen(),
       'application_new' => const ReceivedApplicationsScreen(),
       'company_verification' => const AccountTypeScreen(),
-      'follow' || 'skill_endorsement' when notification.actorId.isNotEmpty =>
+      'follow' || 'skill_endorsement' || 'song'
+          when notification.actorId.isNotEmpty =>
         UserProfileScreen(userId: notification.actorId),
       'application_status' => const MyApplicationsScreen(),
       _ => null,
@@ -252,6 +253,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     'application_new' => (PhosphorIconsFill.tray, const Color(0xFF8B5CF6)),
     'job_alert' => (PhosphorIconsFill.bellRinging, const Color(0xFF8B5CF6)),
     'follow' => (PhosphorIconsFill.userPlus, Brand.blue),
+    'song' => (PhosphorIconsFill.musicNotes, const Color(0xFFEC4899)),
     'mention' => (PhosphorIconsFill.at, Brand.blue),
     'comment_reply' => (PhosphorIconsFill.arrowBendUpLeft, Brand.blue),
     'comment_like' => (PhosphorIconsFill.heart, const Color(0xFFEF4444)),

@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:connect_do/widgets/social/highlights_row.dart';
 import 'package:connect_do/services/social_service.dart';
+import 'package:connect_do/services/song_service.dart';
+import 'package:connect_do/widgets/songs/profile_song.dart';
 import 'package:connect_do/screens/people/follow_list_screen.dart';
 import 'package:connect_do/widgets/profile/badges_list.dart';
 import 'package:connect_do/widgets/profile/profile_entries_section.dart';
@@ -511,6 +513,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             ],
           ),
         ),
+        if (DailySong.fromJson(_profile?['song']) case final song?)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: ProfileSong(song: song, onClosed: _load),
+          ),
         if (!limited)
           Padding(
             padding: const EdgeInsets.only(top: 12),
