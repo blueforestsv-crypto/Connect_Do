@@ -15,6 +15,7 @@ import 'package:connect_do/services/publication_api_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
 import 'package:connect_do/widgets/ads/sponsored_post.dart';
+import 'package:connect_do/widgets/daily/daily_card.dart';
 import 'package:connect_do/widgets/feed/people_suggestions.dart';
 import 'package:connect_do/widgets/feed/verify_email_banner.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
@@ -356,6 +357,8 @@ class FeedScreenState extends State<FeedScreen> {
               const SliverToBoxAdapter(child: VerifyEmailBanner()),
               if (_isGeneral)
                 SliverToBoxAdapter(child: SongsRow(refreshKey: _refreshCount)),
+              if (_isGeneral)
+                SliverToBoxAdapter(child: DailyCard(refreshKey: _refreshCount)),
               if (_isLoading)
                 SliverList.builder(
                   itemCount: 3,
