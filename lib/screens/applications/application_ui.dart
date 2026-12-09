@@ -151,16 +151,19 @@ class SegmentTabs extends StatelessWidget {
                             ]
                             : null,
                   ),
-                  child: Text(
-                    labels[i],
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: Brand.displayFont,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: i == index ? palette.title : palette.muted,
+                  // Con muchas pestañas, la letra se achica en vez de cortarse.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      labels[i],
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontFamily: Brand.displayFont,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: i == index ? palette.title : palette.muted,
+                      ),
                     ),
                   ),
                 ),

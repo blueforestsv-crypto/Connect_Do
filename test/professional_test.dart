@@ -45,7 +45,10 @@ void main() {
 
     final queries = <Map<String, String>>[];
     final mock = MockClient((request) async {
-      queries.add(request.url.queryParameters);
+      // Solo la búsqueda (Empleos también pide un anuncio).
+      if (request.url.path.endsWith('/publications')) {
+        queries.add(request.url.queryParameters);
+      }
       return http.Response('[]', 200);
     });
 

@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import 'package:connect_do/widgets/ads/sponsored_post.dart';
 import 'package:connect_do/widgets/common/app_sheet.dart';
 import 'package:connect_do/models/publication_model.dart';
+import 'package:connect_do/services/ads_service.dart';
 import 'package:connect_do/services/professional_service.dart';
 import 'package:connect_do/services/publication_api_service.dart';
 import 'package:connect_do/theme/brand.dart';
@@ -61,6 +63,7 @@ class _JobsScreenState extends State<JobsScreen> {
       }
     });
     _load();
+    _loadAd();
   }
 
   @override
@@ -70,6 +73,14 @@ class _JobsScreenState extends State<JobsScreen> {
     _location.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Un anuncio de oferta arriba de la lista (se pide una sola vez).
+  PublicationModel? _ad;
+
+  Future<void> _loadAd() async {
+    final ads = await AdsService.serve('jobs', limit: 1);
+    if (mounted && ads.isNotEmpty) setState(() => _ad = ads.first);
   }
 
   Future<List<PublicationModel>> _fetch(int offset) => _api.getPublications(
@@ -299,13 +310,20 @@ class _JobsScreenState extends State<JobsScreen> {
                       'avisemos.',
                 ),
               )
-            else
+            else ...[
+              if (_ad case final ad? when !_hasFilters)
+                SponsoredPost(
+                  key: ValueKey('anuncio-${ad.ad!.id}'),
+                  post: ad,
+                  onHide: () => setState(() => _ad = null),
+                ),
               for (var i = 0; i < _results.length; i++)
                 PublicationCard(
                   key: ValueKey(_results[i].id),
                   post: _results[i],
                   index: i,
                 ),
+            ],
             if (_loadingMore)
               const Padding(
                 padding: EdgeInsets.all(16),

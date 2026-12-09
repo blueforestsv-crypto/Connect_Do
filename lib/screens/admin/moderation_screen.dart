@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import 'package:connect_do/services/ads_service.dart';
 import 'package:connect_do/services/professional_service.dart';
 import 'package:connect_do/screens/applications/application_ui.dart';
 import 'package:connect_do/services/safety_service.dart';
@@ -24,6 +25,7 @@ class _ModerationScreenState extends State<ModerationScreen> {
   int _tab = 0;
   List<AdminReport>? _reports;
   List<PendingCompany>? _companies;
+  List<PendingAd>? _ads;
   String? _error;
   final Set<String> _busy = {};
 
@@ -35,6 +37,19 @@ class _ModerationScreenState extends State<ModerationScreen> {
 
   Future<void> _load() async {
     setState(() => _error = null);
+    if (_tab == 4) {
+      try {
+        final ads = await AdsService.pending();
+        if (mounted) setState(() => _ads = ads);
+      } catch (error) {
+        if (mounted) {
+          setState(
+            () => _error = error.toString().replaceFirst('Exception: ', ''),
+          );
+        }
+      }
+      return;
+    }
     if (_tab == 3) {
       try {
         final companies = await ProfessionalService.pendingCompanies();
@@ -126,6 +141,149 @@ class _ModerationScreenState extends State<ModerationScreen> {
         );
       }
     }
+  }
+
+  Future<void> _decideAd(PendingAd ad, bool approved) async {
+    String? reason;
+    if (!approved) {
+      final controller = TextEditingController();
+      reason = await showDialog<String>(
+        context: context,
+        builder:
+            (dialogContext) => AlertDialog(
+              title: const Text('¿Por qué se rechaza?'),
+              content: TextField(
+                controller: controller,
+                maxLength: 300,
+                decoration: const InputDecoration(
+                  hintText: 'La empresa verá este motivo',
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancelar'),
+                ),
+                TextButton(
+                  onPressed:
+                      () => Navigator.pop(dialogContext, controller.text),
+                  child: const Text('Rechazar'),
+                ),
+              ],
+            ),
+      );
+      controller.dispose();
+      if (reason == null) return;
+    }
+    try {
+      await AdsService.review(
+        ad.campaignId,
+        approved: approved,
+        reason: reason,
+      );
+      if (!mounted) return;
+      setState(() => _ads?.remove(ad));
+      showAuthMessage(
+        context,
+        approved ? 'Anuncio aprobado' : 'Anuncio rechazado',
+        type: AuthMessageType.success,
+      );
+    } catch (error) {
+      if (mounted) {
+        showAuthMessage(
+          context,
+          error.toString().replaceFirst('Exception: ', ''),
+        );
+      }
+    }
+  }
+
+  Widget _buildAds(AuthPalette palette) {
+    final ads = _ads;
+    if (ads == null && _error == null) {
+      return const Center(child: CircularProgressIndicator(color: Brand.blue));
+    }
+    final muted = TextStyle(
+      fontFamily: Brand.displayFont,
+      fontSize: 13,
+      color: palette.muted,
+    );
+    return RefreshIndicator(
+      color: Brand.blue,
+      onRefresh: _load,
+      child:
+          ads == null || ads.isEmpty
+              ? EmptyState(
+                icon: PhosphorIconsRegular.megaphone,
+                title: _error != null ? 'Sin acceso' : 'Nada por revisar',
+                subtitle: _error ?? 'No hay anuncios esperando revisión.',
+              )
+              : ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                itemCount: ads.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (_, i) {
+                  final ad = ads[i];
+                  return BrandCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ad.companyName,
+                          style: TextStyle(
+                            fontFamily: Brand.displayFont,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: palette.title,
+                          ),
+                        ),
+                        Text(
+                          '${ad.name} · '
+                          '${AdsService.objectives[ad.objective] ?? ad.objective}',
+                          style: muted,
+                        ),
+                        Text(
+                          '${AdsService.money(ad.budgetCents)} '
+                          '${ad.budgetType == 'daily' ? 'al día' : 'en total'}'
+                          ' · hasta el ${ad.endsAt.toLocal().day}/'
+                          '${ad.endsAt.toLocal().month}'
+                          '${ad.audience.isEmpty ? '' : ' · ${ad.audience.join(', ')}'}',
+                          style: muted,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          ad.publicationText,
+                          maxLines: 6,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: Brand.displayFont,
+                            fontSize: 14,
+                            color: palette.body,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Brand.blue,
+                              ),
+                              onPressed: () => _decideAd(ad, true),
+                              child: const Text('Aprobar'),
+                            ),
+                            OutlinedButton(
+                              onPressed: () => _decideAd(ad, false),
+                              child: const Text('Rechazar'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+    );
   }
 
   Widget _buildCompanies(AuthPalette palette) {
@@ -225,6 +383,7 @@ class _ModerationScreenState extends State<ModerationScreen> {
                 'Con acción',
                 'Descartados',
                 'Empresas',
+                'Anuncios',
               ],
               index: _tab,
               onChanged: (i) {
@@ -232,12 +391,15 @@ class _ModerationScreenState extends State<ModerationScreen> {
                   _tab = i;
                   _reports = null;
                   _companies = null;
+                  _ads = null;
                 });
                 _load();
               },
             ),
           ),
-          if (_tab == 3)
+          if (_tab == 4)
+            Expanded(child: _buildAds(palette))
+          else if (_tab == 3)
             Expanded(child: _buildCompanies(palette))
           else
             Expanded(

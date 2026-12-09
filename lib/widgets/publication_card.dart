@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import 'package:connect_do/models/publication_model.dart';
+import 'package:connect_do/widgets/ads/sponsored_post.dart';
 import 'package:connect_do/widgets/feed/challenge_card.dart';
 import 'package:connect_do/widgets/feed/feed_card_shell.dart';
 import 'package:connect_do/widgets/feed/opportunity_card.dart';
@@ -158,6 +159,10 @@ class _PublicationCardState extends State<PublicationCard>
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                           child: PublicationMedia(post: post),
                         ),
+                      if (post.ad != null) ...[
+                        const SizedBox(height: 10),
+                        SponsoredCta(post: post),
+                      ],
                       Padding(
                         padding: const EdgeInsets.fromLTRB(9, 6, 9, 6),
                         child: PublicationActions(

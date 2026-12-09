@@ -8,11 +8,13 @@ import 'package:connect_do/screens/explore/explore_screen.dart';
 import 'package:connect_do/screens/jobs/jobs_screen.dart';
 import 'package:connect_do/models/publication_model.dart';
 import 'package:connect_do/screens/main_content/notification/notifications_screen.dart';
+import 'package:connect_do/services/ads_service.dart';
 import 'package:connect_do/services/application_service.dart';
 import 'package:connect_do/services/notification_service.dart';
 import 'package:connect_do/services/publication_api_service.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/responsive_helper.dart';
+import 'package:connect_do/widgets/ads/sponsored_post.dart';
 import 'package:connect_do/widgets/feed/people_suggestions.dart';
 import 'package:connect_do/widgets/feed/verify_email_banner.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
@@ -62,6 +64,11 @@ class FeedScreenState extends State<FeedScreen> {
   Timer? _searchDebounce;
 
   List<PublicationModel> _posts = [];
+
+  /// Anuncios del inicio general: van entre las publicaciones.
+  List<PublicationModel> _ads = const [];
+  static const int _firstAdAfter = 3;
+  static const int _adEvery = 6;
   Set<String> _hiddenIds = {};
 
   bool _isLoading = true;
@@ -135,16 +142,22 @@ class FeedScreenState extends State<FeedScreen> {
     });
 
     try {
+      final ads =
+          _isGeneral
+              ? AdsService.serve('feed')
+              : Future.value(const <PublicationModel>[]);
       final page = await _api.getPublications(
         type: _type == 'following' ? null : _type,
         following: _type == 'following',
         query: _searchQuery,
         limit: _pageSize,
       );
+      final served = await ads;
       if (!mounted || requestId != _requestId) return;
 
       setState(() {
         _posts = page;
+        _ads = served;
         _hasMore = page.length == _pageSize;
         _isLoading = false;
       });
@@ -304,6 +317,27 @@ class FeedScreenState extends State<FeedScreen> {
             : posts.length < _suggestionsAfter
             ? posts.length
             : _suggestionsAfter;
+    final ads =
+        _isGeneral
+            ? _ads.where((ad) => !_hiddenIds.contains(ad.id)).toList()
+            : const <PublicationModel>[];
+
+    // Publicaciones, sugerencias y anuncios, en orden.
+    final items = <Object>[];
+    var nextAd = 0;
+    for (var i = 0; i < posts.length; i++) {
+      if (i == suggestionsAt) items.add(suggestions);
+      items.add(posts[i]);
+      final shown = i + 1;
+      if (nextAd < ads.length &&
+          shown >= _firstAdAfter &&
+          (shown - _firstAdAfter) % _adEvery == 0) {
+        items.add(ads[nextAd++]);
+      }
+    }
+    if (suggestionsAt == posts.length && posts.isNotEmpty) {
+      items.add(suggestions);
+    }
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -362,14 +396,20 @@ class FeedScreenState extends State<FeedScreen> {
                 ),
               ] else
                 SliverList.builder(
-                  itemCount: posts.length + (suggestionsAt >= 0 ? 1 : 0),
+                  itemCount: items.length,
                   itemBuilder: (context, position) {
-                    if (position == suggestionsAt) return suggestions;
-                    final index =
-                        suggestionsAt >= 0 && position > suggestionsAt
-                            ? position - 1
-                            : position;
-                    final post = posts[index];
+                    final item = items[position];
+                    if (item is! PublicationModel) return item as Widget;
+                    final post = item;
+                    final index = posts.indexOf(post);
+                    if (post.ad != null) {
+                      return SponsoredPost(
+                        key: ValueKey('anuncio-${post.ad!.id}'),
+                        post: post,
+                        index: index,
+                        onHide: () => _hidePost(post),
+                      );
+                    }
 
                     return PublicationCard(
                       key: ValueKey(post.id),

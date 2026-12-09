@@ -98,6 +98,28 @@ class SkillMatch {
 
 enum ChallengeState { open, judging, finished }
 
+/// Un anuncio: su id (para contar clics), el objetivo y el texto del botón.
+class SponsoredInfo {
+  final String id;
+  final String objective;
+  final String cta;
+
+  const SponsoredInfo({
+    required this.id,
+    required this.objective,
+    required this.cta,
+  });
+
+  static SponsoredInfo? fromJson(dynamic json) {
+    if (json is! Map || json['id'] == null) return null;
+    return SponsoredInfo(
+      id: json['id'].toString(),
+      objective: json['objective']?.toString() ?? 'reach',
+      cta: json['cta']?.toString() ?? 'Ver más',
+    );
+  }
+}
+
 class PublicationModel {
   final String id;
 
@@ -164,6 +186,9 @@ class PublicationModel {
 
   bool get isShare => sharedId != null;
 
+  /// Si es un anuncio: sus datos (null en una publicación normal).
+  final SponsoredInfo? ad;
+
   PublicationModel({
     required this.id,
     required this.userName,
@@ -200,6 +225,7 @@ class PublicationModel {
     this.sharedId,
     this.shared,
     this.sharesCount = 0,
+    this.ad,
   });
 
   PublicationModel copyWith({
@@ -245,6 +271,7 @@ class PublicationModel {
       sharedId: sharedId,
       shared: shared,
       sharesCount: sharesCount ?? this.sharesCount,
+      ad: ad,
     );
   }
 
@@ -492,6 +519,7 @@ class PublicationModel {
               )
               : null,
       sharesCount: _parseInt(json['shares_count']),
+      ad: SponsoredInfo.fromJson(json['ad']),
       authorIsCompany:
           json['author'] is Map &&
           (json['author'] as Map)['account_type'] == 'company',

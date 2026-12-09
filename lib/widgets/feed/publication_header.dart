@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import 'package:connect_do/widgets/ads/promote_sheet.dart';
 import 'package:connect_do/widgets/common/app_sheet.dart';
 import 'package:connect_do/screens/main_content/publication/edit_publication_screen.dart';
 import 'package:connect_do/widgets/common/verified_badge.dart';
@@ -49,6 +50,15 @@ class PublicationHeader extends StatelessWidget {
   bool get _canClose => _canEdit && post.canBeClosed;
   bool get _canHide => !post.isMine && onHide != null;
   bool get _canReport => !post.isMine && post.id.isNotEmpty;
+
+  /// Las empresas promocionan sus publicaciones públicas.
+  bool get _canPromote =>
+      post.isMine &&
+      post.authorIsCompany &&
+      post.ad == null &&
+      post.visibility == 'public' &&
+      !post.isShare &&
+      !post.isClosed;
 
   @override
   Widget build(BuildContext context) {
@@ -112,32 +122,34 @@ class PublicationHeader extends StatelessWidget {
                 Row(
                   children: [
                     Text(
-                      timeAgo(post.createdAt),
+                      post.ad != null ? 'Patrocinado' : timeAgo(post.createdAt),
                       style: TextStyle(
                         fontFamily: Brand.displayFont,
                         fontSize: 12.5,
                         color: palette.muted,
                       ),
                     ),
-                    Text(
-                      '  ·  ',
-                      style: TextStyle(fontSize: 12, color: palette.muted),
-                    ),
-                    Tooltip(
-                      message: post.visibilityLabel,
-                      child: Icon(
-                        _visibilityIcon,
-                        size: 13,
-                        color: palette.muted,
+                    if (post.ad == null) ...[
+                      Text(
+                        '  ·  ',
+                        style: TextStyle(fontSize: 12, color: palette.muted),
                       ),
-                    ),
+                      Tooltip(
+                        message: post.visibilityLabel,
+                        child: Icon(
+                          _visibilityIcon,
+                          size: 13,
+                          color: palette.muted,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],
             ),
           ),
         ),
-        if (_canDelete || _canHide || _canReport || _canEdit)
+        if (_canDelete || _canHide || _canReport || _canEdit || _canPromote)
           IconButton(
             tooltip: 'Opciones',
             onPressed: () => _showOptions(context),
@@ -228,6 +240,17 @@ class PublicationHeader extends StatelessWidget {
                         name: post.userName,
                       );
                       if (blocked) onHide?.call();
+                    },
+                  ),
+                if (_canPromote)
+                  _OptionTile(
+                    icon: PhosphorIconsRegular.megaphone,
+                    color: Brand.blue,
+                    title: 'Promocionar',
+                    subtitle: 'Que la vean más estudiantes',
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      showPromoteSheet(context, post);
                     },
                   ),
                 if (_canEdit)
