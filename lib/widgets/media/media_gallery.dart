@@ -9,6 +9,7 @@ import 'package:connect_do/models/publication_model.dart';
 import 'package:connect_do/screens/media/media_viewer_screen.dart';
 import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/utils/cloudinary_url.dart';
+import 'package:connect_do/widgets/media/inline_video.dart';
 
 /// Fotos y videos de una publicación: uno solo a todo el ancho, o varios
 /// que se deslizan. Al tocar se abren a pantalla completa.
@@ -32,14 +33,35 @@ class _MediaGalleryState extends State<MediaGallery> {
     return ratio.clamp(0.8, 1.9);
   }
 
-  void _open(int index) {
+  /// La siguiente foto se descarga antes de que deslicen.
+  void _preload(int index) {
+    if (index >= widget.items.length) return;
+    final item = widget.items[index];
+    if (!item.hasUrl || item.isVideo) return;
+    precacheImage(
+      CachedNetworkImageProvider(CloudinaryUrl.image(item.url)),
+      context,
+      onError: (_, __) {},
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _preload(1);
+  }
+
+  void _open(int index, [Duration position = Duration.zero]) {
     Navigator.of(context).push(
       PageRouteBuilder(
         opaque: false,
         barrierColor: Colors.black,
         pageBuilder:
-            (_, __, ___) =>
-                MediaViewerScreen(items: widget.items, initialIndex: index),
+            (_, __, ___) => MediaViewerScreen(
+              items: widget.items,
+              initialIndex: index,
+              initialPosition: position,
+            ),
         transitionsBuilder:
             (_, animation, __, child) =>
                 FadeTransition(opacity: animation, child: child),
@@ -60,12 +82,25 @@ class _MediaGalleryState extends State<MediaGallery> {
           children: [
             PageView.builder(
               itemCount: items.length,
-              onPageChanged: (page) => setState(() => _page = page),
-              itemBuilder:
-                  (_, index) => GestureDetector(
-                    onTap: () => _open(index),
-                    child: MediaThumbnail(item: items[index]),
-                  ),
+              onPageChanged: (page) {
+                setState(() => _page = page);
+                _preload(page + 1);
+              },
+              itemBuilder: (_, index) {
+                final item = items[index];
+                if (item.isVideo && item.hasUrl) {
+                  return InlineVideo(
+                    key: ValueKey(item.url),
+                    item: item,
+                    active: index == _page,
+                    onExpand: (position) => _open(index, position),
+                  );
+                }
+                return GestureDetector(
+                  onTap: () => _open(index),
+                  child: MediaThumbnail(item: item),
+                );
+              },
             ),
             if (items.length > 1) ...[
               Positioned(
@@ -77,23 +112,25 @@ class _MediaGalleryState extends State<MediaGallery> {
                 bottom: 10,
                 left: 0,
                 right: 0,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < items.length; i++)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        width: i == _page ? 16 : 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(
-                            alpha: i == _page ? 1 : 0.6,
+                child: IgnorePointer(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < items.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: i == _page ? 16 : 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(
+                              alpha: i == _page ? 1 : 0.6,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
                           ),
-                          borderRadius: BorderRadius.circular(6),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -132,9 +169,19 @@ class MediaThumbnail extends StatelessWidget {
         fit: fit,
         width: double.infinity,
         height: double.infinity,
-        loadingBuilder:
-            (_, child, progress) =>
-                progress == null ? child : Container(color: palette.fieldFill),
+        // Aparece suave sobre el fondo, sin saltos.
+        frameBuilder:
+            (_, child, frame, loaded) =>
+                loaded
+                    ? child
+                    : ColoredBox(
+                      color: palette.fieldFill,
+                      child: AnimatedOpacity(
+                        opacity: frame == null ? 0 : 1,
+                        duration: const Duration(milliseconds: 220),
+                        child: child,
+                      ),
+                    ),
         errorBuilder: (_, __, ___) => _broken(palette),
       );
     } else {
@@ -157,22 +204,7 @@ class MediaThumbnail extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         image,
-        Center(
-          child: Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.5),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white70, width: 1.5),
-            ),
-            child: const Icon(
-              PhosphorIconsFill.play,
-              color: Colors.white,
-              size: 26,
-            ),
-          ),
-        ),
+        const Center(child: MediaPlayIcon()),
         if (item.duration != null)
           Positioned(
             bottom: 10,
@@ -200,6 +232,25 @@ class MediaThumbnail extends StatelessWidget {
         return null;
       }
     });
+  }
+}
+
+/// Botón redondo de reproducir.
+class MediaPlayIcon extends StatelessWidget {
+  const MediaPlayIcon({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 60,
+      height: 60,
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.5),
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white70, width: 1.5),
+      ),
+      child: const Icon(PhosphorIconsFill.play, color: Colors.white, size: 26),
+    );
   }
 }
 

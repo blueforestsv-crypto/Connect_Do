@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:connect_do/screens/people/user_profile_screen.dart';
 import 'package:connect_do/screens/search/hashtag_screen.dart';
 import 'package:connect_do/theme/brand.dart';
+import 'package:connect_do/utils/links.dart';
 
 /// Texto que se corta con "Leer más" y donde los #hashtags y las
 /// @menciones se pueden tocar.
@@ -103,7 +104,17 @@ List<InlineSpan> buildRichSpans(
   const linkStyle = TextStyle(color: Brand.blue, fontWeight: FontWeight.w600);
 
   // Posiciones de cada mención "@Nombre Apellido" en el texto.
-  final marks = <({int start, int end, String? userId, String? tag})>[];
+  final marks =
+      <({int start, int end, String? userId, String? tag, String? url})>[
+        for (final link in findLinks(text))
+          (
+            start: link.start,
+            end: link.end,
+            userId: null,
+            tag: null,
+            url: text.substring(link.start, link.end),
+          ),
+      ];
   for (final mention in mentions) {
     final name = mention['name'] ?? '';
     if (name.isEmpty) continue;
@@ -116,6 +127,7 @@ List<InlineSpan> buildRichSpans(
         end: index + name.length + 1,
         userId: mention['id'],
         tag: null,
+        url: null,
       ));
       from = index + name.length + 1;
     }
@@ -130,6 +142,7 @@ List<InlineSpan> buildRichSpans(
         end: match.end,
         userId: null,
         tag: match.group(0),
+        url: null,
       ));
     }
   }
@@ -145,6 +158,10 @@ List<InlineSpan> buildRichSpans(
     final recognizer =
         TapGestureRecognizer()
           ..onTap = () {
+            if (mark.url case final url?) {
+              openLink(context, url);
+              return;
+            }
             Navigator.push(
               context,
               MaterialPageRoute(

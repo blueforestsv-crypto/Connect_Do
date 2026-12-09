@@ -1,12 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 
 import 'package:connect_do/widgets/common/app_sheet.dart';
-import 'package:connect_do/widgets/social/share_to_chat.dart';
+import 'package:connect_do/widgets/social/share_post_sheet.dart';
 import 'package:connect_do/models/publication_model.dart';
 import 'package:connect_do/services/publication_api_service.dart';
 import 'package:connect_do/theme/brand.dart';
@@ -40,6 +37,7 @@ class PublicationActionsState extends State<PublicationActions>
   late bool _liked = widget.post.likedByMe;
   late int _likes = widget.post.likes;
   late int _comments = widget.post.comments;
+  late int _shares = widget.post.sharesCount;
   late bool _saved = widget.post.savedByMe;
   bool _likeInFlight = false;
 
@@ -62,6 +60,7 @@ class PublicationActionsState extends State<PublicationActions>
       _liked = widget.post.likedByMe;
       _likes = widget.post.likes;
       _comments = widget.post.comments;
+      _shares = widget.post.sharesCount;
       if (!_saveInFlight) _saved = widget.post.savedByMe;
     }
   }
@@ -79,6 +78,7 @@ class PublicationActionsState extends State<PublicationActions>
         comments: _comments,
         likedByMe: _liked,
         savedByMe: _saved,
+        sharesCount: _shares,
       ),
     );
   }
@@ -191,90 +191,10 @@ class PublicationActionsState extends State<PublicationActions>
   // COMPARTIR
   // ===============================
   Future<void> _share() async {
-    final choice = await showAppSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        final palette = AuthPalette.of(sheetContext);
-        Widget tile(IconData icon, String title, String value) => ListTile(
-          leading: Icon(icon, color: Brand.blue),
-          title: Text(
-            title,
-            style: TextStyle(
-              fontFamily: Brand.displayFont,
-              fontWeight: FontWeight.w600,
-              color: palette.title,
-            ),
-          ),
-          onTap: () => Navigator.pop(sheetContext, value),
-        );
-        return Material(
-          color: palette.card,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(Brand.radiusLg),
-          ),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 8),
-                tile(
-                  PhosphorIconsRegular.chatCircle,
-                  'Enviar por chat',
-                  'chat',
-                ),
-                tile(
-                  PhosphorIconsRegular.shareNetwork,
-                  'Compartir fuera de Connect Do',
-                  'out',
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    if (!mounted || choice == null) return;
-    if (choice == 'chat') {
-      await sharePublicationToChat(context, widget.post);
-      return;
-    }
-    await _shareOutside();
-  }
-
-  Future<void> _shareOutside() async {
-    final post = widget.post;
-    final buffer =
-        StringBuffer()
-          ..writeln('Mira esta publicación de ${post.userName} en Connect Do:');
-
-    if (post.title.trim().isNotEmpty) {
-      buffer
-        ..writeln()
-        ..writeln(post.title.trim());
-    }
-    if (post.description.trim().isNotEmpty) {
-      buffer
-        ..writeln()
-        ..writeln(post.description.trim());
-    }
-
-    try {
-      final filePath = post.filePath ?? post.imagePath;
-      final hasLocalFile =
-          filePath != null &&
-          filePath.startsWith('/') &&
-          File(filePath).existsSync();
-
-      if (hasLocalFile) {
-        await Share.shareXFiles([XFile(filePath)], text: buffer.toString());
-      } else {
-        await Share.share(buffer.toString());
-      }
-    } catch (_) {
-      if (mounted) showAuthMessage(context, 'No se pudo compartir.');
-    }
+    final shared = await sharePublication(context, widget.post);
+    if (!shared || !mounted || widget.post.isShare) return;
+    setState(() => _shares++);
+    _notifyChanged();
   }
 
   // ===============================
@@ -312,6 +232,7 @@ class PublicationActionsState extends State<PublicationActions>
             _ActionButton(
               icon: PhosphorIconsRegular.shareFat,
               semanticLabel: 'Compartir',
+              count: _shares,
               color: palette.body,
               onTap: _share,
             ),

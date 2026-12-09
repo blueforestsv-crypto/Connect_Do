@@ -9,6 +9,7 @@ import 'package:connect_do/widgets/feed/publication_actions.dart';
 import 'package:connect_do/widgets/feed/publication_content.dart';
 import 'package:connect_do/widgets/feed/publication_header.dart';
 import 'package:connect_do/widgets/feed/publication_media.dart';
+import 'package:connect_do/widgets/feed/shared_post_box.dart';
 
 class PublicationCard extends StatefulWidget {
   final PublicationModel post;
@@ -138,6 +139,11 @@ class _PublicationCardState extends State<PublicationCard>
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                         child: PublicationContent(post: post),
                       ),
+                      if (post.isShare)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+                          child: SharedPostBox(post: post.shared),
+                        ),
                       if (PublicationMedia.hasGallery(post)) ...[
                         const SizedBox(height: 12),
                         // De borde a borde; doble toque = me gusta.

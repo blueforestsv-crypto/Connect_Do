@@ -18,11 +18,11 @@ import 'package:connect_do/widgets/common/app_sheet.dart';
 import 'package:connect_do/screens/main_content/chats/chat_media_screen.dart';
 import 'package:connect_do/services/live_location_service.dart';
 import 'package:connect_do/widgets/chat/chat_attachments.dart';
+import 'package:connect_do/widgets/chat/message_text.dart';
 import 'package:connect_do/screens/main_content/chats/group_info_screen.dart';
 import 'package:connect_do/services/group_service.dart';
 import 'package:connect_do/services/realtime_service.dart';
 import 'package:connect_do/widgets/social/share_to_chat.dart';
-import 'package:connect_do/screens/main_content/home/publication_detail_screen.dart';
 import 'package:connect_do/widgets/safety/report_sheet.dart';
 import 'package:connect_do/models/publication_model.dart';
 import 'package:connect_do/screens/media/media_viewer_screen.dart';
@@ -2678,24 +2678,10 @@ class _Bubble extends StatelessWidget {
                       child: Align(
                         alignment: Alignment.centerLeft,
                         widthFactor: 1,
-                        child:
-                            sharedPostPattern.hasMatch(message.text)
-                                ? _SharedPost(
-                                  match:
-                                      sharedPostPattern.firstMatch(
-                                        message.text,
-                                      )!,
-                                  onDark: isMe,
-                                )
-                                : Text(
-                                  storyMessageText(message.text, isMe: isMe),
-                                  style: TextStyle(
-                                    fontFamily: Brand.displayFont,
-                                    fontSize: 15,
-                                    height: 1.35,
-                                    color: isMe ? Colors.white : palette.title,
-                                  ),
-                                ),
+                        child: MessageText(
+                          text: storyMessageText(message.text, isMe: isMe),
+                          onDark: isMe,
+                        ),
                       ),
                     ),
                   const SizedBox(height: 2),
@@ -2898,77 +2884,6 @@ class ChatMessageModel {
           DateTime.tryParse(
             attachment?['live_until']?.toString() ?? '',
           )?.toLocal(),
-    );
-  }
-}
-
-/// Publicación compartida por chat: tarjeta que la abre.
-class _SharedPost extends StatelessWidget {
-  final RegExpMatch match;
-  final bool onDark;
-
-  const _SharedPost({required this.match, required this.onDark});
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AuthPalette.of(context);
-    final id = match.group(1)!;
-    final title = (match.group(2) ?? '').trim();
-    final fg = onDark ? Colors.white : palette.title;
-
-    return GestureDetector(
-      onTap:
-          () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => PublicationDetailScreen(publicationId: id),
-            ),
-          ),
-      child: Container(
-        width: 230,
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color:
-              onDark
-                  ? Colors.white.withValues(alpha: 0.15)
-                  : Brand.blue.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Icon(PhosphorIconsFill.newspaper, color: fg, size: 26),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Publicación compartida',
-                    style: TextStyle(
-                      fontFamily: Brand.displayFont,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: fg.withValues(alpha: 0.75),
-                    ),
-                  ),
-                  Text(
-                    title.isEmpty ? 'Ver publicación' : title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: Brand.displayFont,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: fg,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(PhosphorIconsRegular.caretRight, color: fg, size: 16),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -45,7 +45,7 @@ class PublicationHeader extends StatelessWidget {
   }
 
   bool get _canDelete => post.isMine && onDelete != null;
-  bool get _canEdit => post.isMine && onEdited != null;
+  bool get _canEdit => post.isMine && onEdited != null && !post.isShare;
   bool get _canClose => _canEdit && post.canBeClosed;
   bool get _canHide => !post.isMine && onHide != null;
   bool get _canReport => !post.isMine && post.id.isNotEmpty;

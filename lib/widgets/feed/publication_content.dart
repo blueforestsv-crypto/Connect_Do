@@ -13,7 +13,7 @@ class PublicationContent extends StatelessWidget {
   /// si es así, no se muestra para no repetir la misma frase.
   bool get _hasTitle {
     final title = post.title.trim();
-    if (title.isEmpty) return false;
+    if (title.isEmpty || post.isShare) return false;
 
     final prefix = title.replaceAll(RegExp(r'(\.\.\.|…)$'), '').trim();
     final repeatsText =
@@ -51,7 +51,10 @@ class PublicationContent extends StatelessWidget {
             mentions: post.mentions,
           ),
         ],
-        if (!_hasTitle && !_hasDescription && !post.hasAnyMedia)
+        if (!_hasTitle &&
+            !_hasDescription &&
+            !post.hasAnyMedia &&
+            !post.isShare)
           Text(
             'Publicación sin contenido disponible.',
             style: TextStyle(fontSize: 14, color: palette.muted),

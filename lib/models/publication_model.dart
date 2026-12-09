@@ -156,6 +156,14 @@ class PublicationModel {
   final int participantsCount;
   final bool participating;
 
+  /// Compartida: id de la original, que va en [shared] (null si ya no se
+  /// puede ver).
+  final String? sharedId;
+  final PublicationModel? shared;
+  final int sharesCount;
+
+  bool get isShare => sharedId != null;
+
   PublicationModel({
     required this.id,
     required this.userName,
@@ -189,6 +197,9 @@ class PublicationModel {
     this.participantsCount = 0,
     this.participating = false,
     this.mentions = const [],
+    this.sharedId,
+    this.shared,
+    this.sharesCount = 0,
   });
 
   PublicationModel copyWith({
@@ -196,6 +207,7 @@ class PublicationModel {
     int? comments,
     bool? likedByMe,
     bool? savedByMe,
+    int? sharesCount,
   }) {
     return PublicationModel(
       id: id,
@@ -230,6 +242,9 @@ class PublicationModel {
       participantsCount: participantsCount,
       participating: participating,
       mentions: mentions,
+      sharedId: sharedId,
+      shared: shared,
+      sharesCount: sharesCount ?? this.sharesCount,
     );
   }
 
@@ -469,6 +484,14 @@ class PublicationModel {
       prize: _parseNullableString(json['prize']),
       participantsCount: _parseInt(json['participants_count']),
       participating: json['participating'] == true,
+      sharedId: _parseNullableString(json['shared_id']),
+      shared:
+          json['shared'] is Map
+              ? PublicationModel.fromJson(
+                Map<String, dynamic>.from(json['shared'] as Map),
+              )
+              : null,
+      sharesCount: _parseInt(json['shares_count']),
       authorIsCompany:
           json['author'] is Map &&
           (json['author'] as Map)['account_type'] == 'company',

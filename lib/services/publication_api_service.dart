@@ -177,6 +177,20 @@ class PublicationApiService {
     );
   }
 
+  /// Comparte la publicación de alguien en mi inicio.
+  Future<void> sharePublication(
+    String id, {
+    required String text,
+    required String visibility,
+  }) async {
+    final response = await http.post(
+      ApiConfig.uri('/publications/$id/share'),
+      headers: await _headers(json: true),
+      body: jsonEncode({'text': text, 'visibility': visibility}),
+    );
+    _ensureOk(response, 'No se pudo compartir.');
+  }
+
   // =====================================================
   // PUBLICACIÓN INDIVIDUAL
   // =====================================================

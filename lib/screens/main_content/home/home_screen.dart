@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import 'package:connect_do/services/incoming_service.dart';
 import 'package:connect_do/services/push_service.dart';
 import 'package:connect_do/screens/main_content/chats/chatlist_screen.dart';
 import 'package:connect_do/screens/main_content/home/feed_screen.dart';
@@ -66,7 +67,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _startUnreadTimer();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) offerUpdate(context);
+      if (!mounted) return;
+      offerUpdate(context);
+      IncomingService.start();
     });
   }
 
@@ -322,7 +325,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         extendBody: true,
         body: Stack(
           children: [
-            IndexedStack(index: _selectedIndex, children: _pages),
+            IndexedStack(
+              index: _selectedIndex,
+              children: [
+                // Lo que no se ve se detiene (videos, animaciones).
+                for (var i = 0; i < _pages.length; i++)
+                  TickerMode(enabled: i == _selectedIndex, child: _pages[i]),
+              ],
+            ),
             if (_selectedIndex == 0 &&
                 _profilePercent < 100 &&
                 !_profileCardDismissed)
