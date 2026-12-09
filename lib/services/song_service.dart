@@ -70,7 +70,27 @@ class DailySong {
 
   String get firstName => name.split(' ').first;
 
-  /// Dónde escucharla: en la app de música de cada quien.
+  /// El reproductor oficial de Apple Music, si la canción lo tiene.
+  Uri? get playerUri {
+    final uri = Uri.tryParse(appleUrl);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host != 'music.apple.com' ||
+        uri.hasPort ||
+        uri.userInfo.isNotEmpty) {
+      return null;
+    }
+    // Sin el resto de los parámetros (rastreo de la búsqueda).
+    final track = uri.queryParameters['i'];
+    return Uri(
+      scheme: 'https',
+      host: 'embed.music.apple.com',
+      path: uri.path,
+      queryParameters: {if (track != null) 'i': track, 'l': 'es-MX'},
+    );
+  }
+
+  /// Dónde escucharla completa: en la app de música de cada quien.
   List<({String label, Uri uri})> get links {
     final query = '$title $artist';
     return [

@@ -9,6 +9,7 @@ import 'package:connect_do/theme/brand.dart';
 import 'package:connect_do/widgets/auth/auth_controls.dart';
 import 'package:connect_do/widgets/common/app_sheet.dart';
 import 'package:connect_do/widgets/feed/user_avatar.dart';
+import 'package:connect_do/widgets/songs/apple_player.dart';
 import 'package:connect_do/widgets/songs/song_art.dart';
 
 /// Abre la canción de alguien. Al cerrarse, quien llama debe recargar.
@@ -33,6 +34,21 @@ class SongSheet extends StatefulWidget {
 class _SongSheetState extends State<SongSheet> {
   late DailySong _song = widget.song;
   bool _busy = false;
+
+  /// Con otra pantalla encima, el reproductor se quita para que no siga
+  /// sonando.
+  bool _covered = false;
+
+  Future<T?> _push<T>(Widget screen) async {
+    if (_covered) return null;
+    setState(() => _covered = true);
+    final result = await Navigator.push<T>(
+      context,
+      MaterialPageRoute(builder: (_) => screen),
+    );
+    if (mounted) setState(() => _covered = false);
+    return result;
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -65,10 +81,7 @@ class _SongSheetState extends State<SongSheet> {
   });
 
   Future<void> _change() async {
-    final song = await Navigator.push<DailySong>(
-      context,
-      MaterialPageRoute(builder: (_) => const SongPickerScreen()),
-    );
+    final song = await _push<DailySong>(const SongPickerScreen());
     if (song != null && mounted) setState(() => _song = song);
   }
 
@@ -80,10 +93,16 @@ class _SongSheetState extends State<SongSheet> {
     if (!opened && mounted) showAuthMessage(context, 'No se pudo abrir.');
   }
 
-  void _openProfile(String userId) => Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => UserProfileScreen(userId: userId)),
-  );
+  void _openProfile(String userId) =>
+      _push<void>(UserProfileScreen(userId: userId));
+
+  Widget _player() {
+    final art = SongArt(url: _song.artworkUrl, size: 190, radius: 22);
+    final uri = _song.playerUri;
+    if (uri == null) return art;
+    if (_covered) return const SizedBox(height: 175);
+    return ApplePlayer(key: ValueKey(uri), uri: uri, fallback: art);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +142,7 @@ class _SongSheetState extends State<SongSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            SongArt(url: _song.artworkUrl, size: 190, radius: 22),
+            _player(),
             const SizedBox(height: 16),
             Text(
               _song.title,
@@ -158,7 +177,7 @@ class _SongSheetState extends State<SongSheet> {
               ),
             ],
             const SizedBox(height: 18),
-            Text('Escuchar en', style: muted),
+            Text('Escuchar completa en', style: muted),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,

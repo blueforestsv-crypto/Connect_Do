@@ -112,6 +112,15 @@ void main() {
       'A/B & ¿C? Aniceto Molina',
     ]);
     expect(DailySong.fromJson(null), isNull);
+    expect(
+      song.playerUri.toString(),
+      'https://embed.music.apple.com/sv/album/1?i=2&l=es-MX',
+    );
+    // El reproductor solo abre páginas de Apple Music.
+    for (final url in ['https://otro.com/sv/1', 'http://music.apple.com/1']) {
+      final other = DailySong.fromJson({..._song(), 'apple_url': url})!;
+      expect(other.playerUri, isNull);
+    }
   });
 
   testWidgets('buscar y poner mi canción', (tester) async {
