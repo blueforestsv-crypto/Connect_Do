@@ -39,7 +39,7 @@ void main() {
     expect(find.textContaining('no tiene los servicios de Google'), findsOne);
   });
 
-  testWidgets('"Verificar después" deja entrar sin el código', (tester) async {
+  testWidgets('"Entrar sin código" deja entrar sin el código', (tester) async {
     SharedPreferences.setMockInitialValues({
       AuthService.pendingVerificationKey: true,
     });
@@ -69,8 +69,8 @@ void main() {
     await tester.tap(find.text('abrir'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Verificar después'));
-    await tester.tap(find.text('Verificar después'));
+    await tester.ensureVisible(find.text('Entrar sin código'));
+    await tester.tap(find.text('Entrar sin código'));
     await tester.pumpAndSettle();
 
     expect(find.byType(VerificationScreen), findsNothing);

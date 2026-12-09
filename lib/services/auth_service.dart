@@ -456,7 +456,7 @@ class AuthService {
     await _mergeLocalUserData({'is_verified': true});
   }
 
-  /// "Verificar después": entra a la app sin confirmar el correo. Se le
+  /// "Entrar sin código": entra a la app sin confirmar el correo. Se le
   /// sigue recordando con un aviso en el inicio.
   static Future<void> postponeVerification() async {
     final prefs = await SharedPreferences.getInstance();

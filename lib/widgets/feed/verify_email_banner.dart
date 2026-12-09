@@ -5,7 +5,7 @@ import 'package:connect_do/screens/auth/register/verification_screen.dart';
 import 'package:connect_do/services/auth_service.dart';
 import 'package:connect_do/theme/brand.dart';
 
-/// Aviso en el inicio para quien eligió "Verificar después". Desaparece
+/// Aviso en el inicio para quien eligió "Entrar sin código". Desaparece
 /// cuando el correo queda verificado; la X lo oculta hasta reabrir la app.
 class VerifyEmailBanner extends StatefulWidget {
   const VerifyEmailBanner({super.key});

@@ -159,7 +159,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
     }
   }
 
-  /// "Verificar después": entra a la app; el inicio le recordará verificar.
+  /// "Entrar sin código": entra a la app; el inicio le recordará verificar.
   /// Sirve cuando el correo tarda o no llega (p. ej. lo filtra su proveedor).
   Future<void> _verifyLater() async {
     await AuthService.postponeVerification();
@@ -229,16 +229,20 @@ class _VerificationScreenState extends State<VerificationScreen> {
           ),
           const SizedBox(height: 8),
           _buildResendButton(palette),
-          TextButton(
+          const SizedBox(height: 8),
+          OutlineActionButton(
+            text: 'Entrar sin código',
+            icon: PhosphorIconsRegular.arrowRight,
             onPressed: _isLoading ? null : _verifyLater,
-            child: Text(
-              'Verificar después',
-              style: TextStyle(
-                fontFamily: Brand.displayFont,
-                color: palette.muted,
-                fontWeight: FontWeight.w600,
-                fontSize: 13.5,
-              ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Podrás verificar tu correo más tarde, desde el inicio.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: Brand.displayFont,
+              color: palette.muted,
+              fontSize: 12.5,
             ),
           ),
         ],
